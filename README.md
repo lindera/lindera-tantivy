@@ -11,9 +11,18 @@ The following example enables IPADIC.
 
 ```toml
 [dependencies]
-lindera = "7.0.0"
-lindera-tantivy = { version = "7.0.0", features = ["embed-ipadic"] }
+lindera = "7.1.0"
+lindera-tantivy = { version = "7.1.0", features = ["embed-ipadic"] }
 ```
+
+### Features
+
+Each feature turns on the feature of the same name of Lindera.
+
+- Dictionaries to embed: `embed-ipadic`, `embed-ipadic-neologd`, `embed-unidic`, `embed-unidic-cwj`, `embed-unidic-csj`, `embed-sudachidict`, `embed-jumandic`, `embed-ko-dic`, `embed-cc-cedict` and `embed-jieba`. One binary cannot embed all of them.
+- The token filter `japanese_dependency`: `dependency`, with the model given as a file, and `embed-dependency-ipadic`, `embed-dependency-unidic`, `embed-dependency-unidic-cwj` and `embed-dependency-unidic-csj`, with the model embedded. The result of the analysis is not indexed.
+
+The `Features` section of the [API reference](https://docs.rs/lindera-tantivy) has the sizes of the dictionaries and what the token filter does in an index.
 
 ### Basic example
 
