@@ -9,23 +9,31 @@
 //! pair of the query that the document has.
 //!
 //! The section "Search with dependency pairs" of the README shows the output and
-//! how to read it. Run it with:
+//! how to read it. The first argument chooses the dictionary, `ipadic` (the
+//! default) or `unidic`, and the build has to embed it and its model. Run it
+//! with IPADIC:
 //!
 //! ```shell
 //! cargo run --example dependency_pairs --features embed-ipadic,embed-dependency-ipadic
 //! ```
+//!
+//! or with UniDic:
+//!
+//! ```shell
+//! cargo run --example dependency_pairs --features embed-unidic,embed-dependency-unidic -- unidic
+//! ```
 
-#[cfg(all(feature = "embed-ipadic", feature = "embed-dependency-ipadic"))]
+#[cfg(feature = "dependency")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     example::run()
 }
 
-#[cfg(not(all(feature = "embed-ipadic", feature = "embed-dependency-ipadic")))]
+#[cfg(not(feature = "dependency"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-#[cfg(all(feature = "embed-ipadic", feature = "embed-dependency-ipadic"))]
+#[cfg(feature = "dependency")]
 mod example {
     use std::collections::{BTreeMap, BTreeSet};
     use std::error::Error;
@@ -78,13 +86,41 @@ mod example {
     /// particle, which tells the subject from the object, so it weighs more.
     const WEIGHT_B: f32 = 2.0;
 
-    /// A token filter that keeps the nouns, the verbs and the adjectives, the
-    /// words of IPADIC whose `part_of_speech` is 名詞, 動詞 or 形容詞.
+    /// A dictionary that the example runs with.
+    struct Dictionary {
+        /// Its name, as in `embedded://<name>` and in the features
+        /// `embed-<name>` and `embed-dependency-<name>`.
+        name: &'static str,
+        /// The first levels of `part_of_speech` of its content words, which
+        /// the field text keeps.
+        content_words: &'static [&'static str],
+    }
+
+    /// The dictionaries, the first being the default.
+    ///
+    /// The content words are the nouns, the verbs and the adjectives. UniDic
+    /// gives a first level of their own to some words that IPADIC tags under
+    /// these: 代名詞 (名詞,代名詞 in IPADIC), 形状詞 (名詞,形容動詞語幹) and
+    /// 接尾辞 (名詞,接尾, 形容詞,接尾 and 動詞,接尾), such as 薬 in 市販薬.
+    /// With these, the field text has the same words with both dictionaries.
+    const DICTIONARIES: [Dictionary; 2] = [
+        Dictionary {
+            name: "ipadic",
+            content_words: &["名詞", "動詞", "形容詞"],
+        },
+        Dictionary {
+            name: "unidic",
+            content_words: &["名詞", "代名詞", "形状詞", "動詞", "形容詞", "接尾辞"],
+        },
+    ];
+
+    /// A token filter that keeps the content words, the tokens whose
+    /// `part_of_speech` is one of the parts of speech it holds.
     ///
     /// `japanese_keep_tags` compares the whole tag of up to four levels, such as
-    /// 名詞,一般,*,*, so it would need every tag of the three to be listed.
+    /// 名詞,一般,*,*, so it would need every tag of these to be listed.
     #[derive(Clone)]
-    struct ContentWords;
+    struct ContentWords(&'static [&'static str]);
 
     impl TokenFilter for ContentWords {
         fn name(&self) -> &'static str {
@@ -93,10 +129,9 @@ mod example {
 
         fn apply(&self, tokens: &mut Vec<Token<'_>>) -> LinderaResult<()> {
             tokens.retain_mut(|token| {
-                matches!(
-                    token.get("part_of_speech"),
-                    Some("名詞") | Some("動詞") | Some("形容詞")
-                )
+                token
+                    .get("part_of_speech")
+                    .is_some_and(|part_of_speech| self.0.contains(&part_of_speech))
             });
             Ok(())
         }
@@ -131,14 +166,34 @@ mod example {
         }
     }
 
+    /// The base form of `token`, as `JapaneseBaseFormTokenFilter` makes it for
+    /// the field text: the column `base_form` (IPADIC), replaced by the column
+    /// `orthographic_base_form` (UniDic) when the token has it, and the surface
+    /// for an unknown word or a word with neither. The words of the pairs are
+    /// then those of the field text.
+    fn base_form(token: &mut Token<'_>) -> String {
+        let mut form = token.surface.to_string();
+        if token.word_id.is_unknown() {
+            return form;
+        }
+        for column in ["base_form", "orthographic_base_form"] {
+            if let Some(value) = token.get(column)
+                && value != "*"
+            {
+                form = value.to_string();
+            }
+        }
+        form
+    }
+
     /// Makes the dependency pairs of `text` with `analyzer`, a tokenizer that
     /// has the token filter `japanese_dependency`.
     ///
     /// The tokens are grouped into bunsetsu by `Token::dependency()`. The word of
-    /// a bunsetsu is the base form of its head word, and its particle the surface
-    /// of its function word when that is a particle (助詞). Each bunsetsu that
-    /// depends on another gives a pair A of its word and the word of its head,
-    /// and a pair B with its particle too, when it has one.
+    /// a bunsetsu is the [`base_form`] of its head word, and its particle the
+    /// surface of its function word when that is a particle (助詞). Each
+    /// bunsetsu that depends on another gives a pair A of its word and the word
+    /// of its head, and a pair B with its particle too, when it has one.
     fn pairs(analyzer: &Tokenizer, text: &str) -> Result<Pairs, Box<dyn Error>> {
         let mut tokens = analyzer.tokenize(text)?;
         let mut bunsetsu: BTreeMap<(u32, u32), Bunsetsu> = BTreeMap::new();
@@ -149,10 +204,7 @@ mod example {
                 .clone();
             let surface = token.surface.to_string();
             let part_of_speech = token.get("part_of_speech").unwrap_or_default().to_string();
-            let base_form = match token.get("base_form") {
-                Some(form) if form != "*" && !form.is_empty() => form.to_string(),
-                _ => surface.clone(),
-            };
+            let base_form = base_form(token);
             let entry = bunsetsu
                 .entry((dependency.sentence, dependency.bunsetsu))
                 .or_insert_with(|| Bunsetsu {
@@ -244,15 +296,40 @@ mod example {
     }
 
     pub fn run() -> Result<(), Box<dyn Error>> {
+        // The dictionary that the first argument names, IPADIC without one.
+        let name = std::env::args()
+            .nth(1)
+            .unwrap_or_else(|| DICTIONARIES[0].name.to_string());
+        let dictionary = DICTIONARIES
+            .iter()
+            .find(|dictionary| dictionary.name == name)
+            .ok_or_else(|| {
+                let names: Vec<_> = DICTIONARIES
+                    .iter()
+                    .map(|dictionary| dictionary.name)
+                    .collect();
+                format!(
+                    "unknown dictionary {name}: choose one of {}",
+                    names.join(", ")
+                )
+            })?;
+        let with_features = |error: lindera::error::LinderaError| {
+            format!(
+                "{error} (build the example with the features embed-{0} and embed-dependency-{0})",
+                dictionary.name
+            )
+        };
+        let uri = format!("embedded://{}", dictionary.name);
+
         // The tokenizer of Lindera that analyzes the dependencies, with the model
-        // for IPADIC that the feature embed-dependency-ipadic embeds.
+        // for the dictionary that the feature embed-dependency-<name> embeds.
         let mut analyzer = Tokenizer::new(Segmenter::new(
             Mode::Normal,
-            load_dictionary("embedded://ipadic")?,
+            load_dictionary(&uri).map_err(with_features)?,
             None,
         ));
         analyzer.append_token_filter(BoxTokenFilter::from(
-            JapaneseDependencyTokenFilter::from_embedded("ipadic")?,
+            JapaneseDependencyTokenFilter::from_embedded(dictionary.name).map_err(with_features)?,
         ));
 
         // The field text has the content words in their base forms; the field
@@ -283,16 +360,20 @@ mod example {
 
         let mut tokenizer = LinderaTokenizer::from_segmenter(Segmenter::new(
             Mode::Normal,
-            load_dictionary("embedded://ipadic")?,
+            load_dictionary(&uri).map_err(with_features)?,
             None,
         ));
         tokenizer.append_token_filter(BoxTokenFilter::from(JapaneseBaseFormTokenFilter::new()));
-        tokenizer.append_token_filter(BoxTokenFilter::from(ContentWords));
+        tokenizer.append_token_filter(BoxTokenFilter::from(ContentWords(dictionary.content_words)));
         index.tokenizers().register("lang_ja", tokenizer);
 
         println!("## Documents");
         let mut document_pairs = BTreeMap::new();
-        let mut index_writer = index.writer(50_000_000)?;
+        // One thread writes the index, so that the documents of the same score
+        // are in the order they were added. With several threads, the segment
+        // that a document goes to, and with it that order, changes from run to
+        // run: A3 and A4 have the same score in Q1 with UniDic.
+        let mut index_writer = index.writer_with_num_threads(1, 50_000_000)?;
         for (name, body) in DOCUMENTS {
             let pairs = pairs(&analyzer, body)?;
             println!("{name} {body}");
