@@ -1,0 +1,11 @@
+# A Lindera configuration that names the token filter japanese_dependency, read by the
+# test test_dependency_from_file in src/tokenizer.rs. It needs the features
+# embed-ipadic and embed-dependency-ipadic.
+segmenter:
+  mode: "normal"
+  dictionary: "embedded://ipadic"
+
+token_filters:
+  - kind: "japanese_dependency"
+    args:
+      model: "embedded://ipadic"

@@ -3,6 +3,17 @@ USER_AGENT ?= $(shell curl --version | head -n1 | awk '{print $1"/"$2}')
 USER ?= $(shell whoami)
 HOSTNAME ?= $(shell hostname)
 
+# The groups of features that `make test` tests, one after another. One binary
+# cannot embed all the dictionaries: they add up to about 4.4 GB, and on x86-64
+# Linux the link fails with "relocation R_X86_64_PC32 out of range". IPADIC
+# NEologd, UniDic CWJ and UniDic CSJ, the largest ones, are each in a group of
+# their own, with the model of the dependency parser for the dictionary.
+TEST_FEATURE_GROUPS := \
+	embed-ipadic,embed-unidic,embed-ko-dic,embed-cc-cedict,embed-sudachidict,embed-jumandic,embed-jieba,embed-dependency-ipadic,embed-dependency-unidic \
+	embed-ipadic-neologd \
+	embed-unidic-cwj,embed-dependency-unidic-cwj \
+	embed-unidic-csj,embed-dependency-unidic-csj
+
 .DEFAULT_GOAL := help
 
 clean: ## Clean the project
@@ -14,8 +25,11 @@ format: ## Format the code
 lint: ## Lint the project
 	cargo clippy --all-targets --all-features -- -D warnings
 
-test: ## Run tests
-	cargo test --all-features --all-targets
+test: ## Run tests, one group of features after another
+	@set -e; for features in $(TEST_FEATURE_GROUPS); do \
+		echo "cargo test --all-targets --features $$features"; \
+		cargo test --all-targets --features $$features; \
+	done
 
 bench: ## Run benchmarks
 	cargo bench --features=embed-ipadic

@@ -292,8 +292,13 @@ impl Tokenizer for LinderaTokenizer {
 #[cfg(any(
     feature = "embed-ipadic",
     feature = "embed-unidic",
+    feature = "embed-unidic-cwj",
+    feature = "embed-unidic-csj",
+    feature = "embed-sudachidict",
+    feature = "embed-jumandic",
     feature = "embed-ko-dic",
-    feature = "embed-cc-cedict"
+    feature = "embed-cc-cedict",
+    feature = "embed-jieba"
 ))]
 mod tests {
     use lindera::segmenter::Segmenter;
@@ -311,6 +316,11 @@ mod tests {
         let segmenter = Segmenter::new(mode, dictionary, user_dictionary);
         let mut tokenizer = LinderaTokenizer::from_segmenter(segmenter);
 
+        collect_tokens(&mut tokenizer, text)
+    }
+
+    /// Collects the Tantivy tokens that `tokenizer` produces for `text`.
+    fn collect_tokens(tokenizer: &mut LinderaTokenizer, text: &str) -> Vec<Token> {
         let mut token_stream = tokenizer.token_stream(text);
         let mut tokens: Vec<Token> = vec![];
         let mut add_token = |token: &Token| {
@@ -331,6 +341,26 @@ mod tests {
         token_stream_helper(text, "embedded://unidic")
     }
 
+    #[cfg(feature = "embed-unidic-cwj")]
+    fn token_stream_helper_unidic_cwj(text: &str) -> Vec<Token> {
+        token_stream_helper(text, "embedded://unidic-cwj")
+    }
+
+    #[cfg(feature = "embed-unidic-csj")]
+    fn token_stream_helper_unidic_csj(text: &str) -> Vec<Token> {
+        token_stream_helper(text, "embedded://unidic-csj")
+    }
+
+    #[cfg(feature = "embed-sudachidict")]
+    fn token_stream_helper_sudachidict(text: &str) -> Vec<Token> {
+        token_stream_helper(text, "embedded://sudachidict")
+    }
+
+    #[cfg(feature = "embed-jumandic")]
+    fn token_stream_helper_jumandic(text: &str) -> Vec<Token> {
+        token_stream_helper(text, "embedded://jumandic")
+    }
+
     #[cfg(feature = "embed-ko-dic")]
     fn token_stream_helper_kodic(text: &str) -> Vec<Token> {
         token_stream_helper(text, "embedded://ko-dic")
@@ -339,6 +369,11 @@ mod tests {
     #[cfg(feature = "embed-cc-cedict")]
     fn token_stream_helper_cccedict(text: &str) -> Vec<Token> {
         token_stream_helper(text, "embedded://cc-cedict")
+    }
+
+    #[cfg(feature = "embed-jieba")]
+    fn token_stream_helper_jieba(text: &str) -> Vec<Token> {
+        token_stream_helper(text, "embedded://jieba")
     }
 
     /// This is a function that can be used in tests and doc tests
@@ -379,6 +414,51 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "embed-unidic-cwj")]
+    fn test_tokenize_unidic_cwj() {
+        let tokens = token_stream_helper_unidic_cwj("羽田空港限定トートバッグ");
+        assert_eq!(tokens.len(), 5);
+        assert_token(&tokens[0], 0, "羽田", 0, 6);
+        assert_token(&tokens[1], 1, "空港", 6, 12);
+        assert_token(&tokens[2], 2, "限定", 12, 18);
+        assert_token(&tokens[3], 3, "トート", 18, 27);
+        assert_token(&tokens[4], 4, "バッグ", 27, 36);
+    }
+
+    #[test]
+    #[cfg(feature = "embed-unidic-csj")]
+    fn test_tokenize_unidic_csj() {
+        let tokens = token_stream_helper_unidic_csj("羽田空港限定トートバッグ");
+        assert_eq!(tokens.len(), 5);
+        assert_token(&tokens[0], 0, "羽田", 0, 6);
+        assert_token(&tokens[1], 1, "空港", 6, 12);
+        assert_token(&tokens[2], 2, "限定", 12, 18);
+        assert_token(&tokens[3], 3, "トート", 18, 27);
+        assert_token(&tokens[4], 4, "バッグ", 27, 36);
+    }
+
+    #[test]
+    #[cfg(feature = "embed-sudachidict")]
+    fn test_tokenize_sudachidict() {
+        let tokens = token_stream_helper_sudachidict("羽田空港限定トートバッグ");
+        assert_eq!(tokens.len(), 3);
+        assert_token(&tokens[0], 0, "羽田空港", 0, 12);
+        assert_token(&tokens[1], 1, "限定", 12, 18);
+        assert_token(&tokens[2], 2, "トートバッグ", 18, 36);
+    }
+
+    #[test]
+    #[cfg(feature = "embed-jumandic")]
+    fn test_tokenize_jumandic() {
+        let tokens = token_stream_helper_jumandic("羽田空港限定トートバッグ");
+        assert_eq!(tokens.len(), 4);
+        assert_token(&tokens[0], 0, "羽田", 0, 6);
+        assert_token(&tokens[1], 1, "空港", 6, 12);
+        assert_token(&tokens[2], 2, "限定", 12, 18);
+        assert_token(&tokens[3], 3, "トートバッグ", 18, 36);
+    }
+
+    #[test]
     #[cfg(feature = "embed-ko-dic")]
     fn test_tokenize_kodic() {
         let tokens = token_stream_helper_kodic("하네다공항한정토트백");
@@ -400,5 +480,123 @@ mod tests {
         assert_token(&tokens[3], 3, "量", 15, 18);
         assert_token(&tokens[4], 4, "版", 18, 21);
         assert_token(&tokens[5], 5, "手提包", 21, 30);
+    }
+
+    #[test]
+    #[cfg(feature = "embed-jieba")]
+    fn test_tokenize_jieba() {
+        let tokens = token_stream_helper_jieba("羽田机场限量版手提包");
+        assert_eq!(tokens.len(), 6);
+        assert_token(&tokens[0], 0, "羽田", 0, 6);
+        assert_token(&tokens[1], 1, "机场", 6, 12);
+        assert_token(&tokens[2], 2, "限量", 12, 18);
+        assert_token(&tokens[3], 3, "版", 18, 21);
+        assert_token(&tokens[4], 4, "手提", 21, 27);
+        assert_token(&tokens[5], 5, "包", 27, 30);
+    }
+
+    /// Tests of the token filter `japanese_dependency`, with the models that the
+    /// `embed-dependency-*` features embed.
+    #[cfg(any(
+        all(feature = "embed-ipadic", feature = "embed-dependency-ipadic"),
+        all(feature = "embed-unidic", feature = "embed-dependency-unidic"),
+        all(feature = "embed-unidic-cwj", feature = "embed-dependency-unidic-cwj"),
+        all(feature = "embed-unidic-csj", feature = "embed-dependency-unidic-csj")
+    ))]
+    mod dependency {
+        use lindera::analysis::token_filter::BoxTokenFilter;
+        use lindera::analysis::token_filter::japanese_dependency::JapaneseDependencyTokenFilter;
+        use lindera::dictionary::load_dictionary;
+        use lindera::mode::Mode;
+        use lindera::segmenter::Segmenter;
+
+        use super::super::LinderaTokenizer;
+        use super::{collect_tokens, token_stream_helper};
+
+        /// The sentence of the tests, the example of the Lindera documentation.
+        const TEXT: &str = "彼は赤い花を見た。";
+
+        /// Builds a tokenizer of the embedded dictionary `dictionary` (such as `ipadic`)
+        /// with the token filter `japanese_dependency` and the model embedded for it.
+        fn tokenizer_with_dependency(dictionary: &str) -> LinderaTokenizer {
+            let dictionary_uri = format!("embedded://{dictionary}");
+            let segmenter = Segmenter::new(
+                Mode::Normal,
+                load_dictionary(&dictionary_uri).unwrap(),
+                None,
+            );
+            let mut tokenizer = LinderaTokenizer::from_segmenter(segmenter);
+            let filter = JapaneseDependencyTokenFilter::from_embedded(dictionary).unwrap();
+            tokenizer.append_token_filter(BoxTokenFilter::from(filter));
+            tokenizer
+        }
+
+        /// Asserts that `tokenizer` analyzes the dependencies of [`TEXT`], and that it
+        /// gives the same Tantivy tokens as a tokenizer of `dictionary_uri` without
+        /// token filters.
+        ///
+        /// The filter writes its result on the Lindera tokens only, and a Tantivy token
+        /// has no field for it, so the tokens that are indexed do not change. Without the
+        /// check that every Lindera token has the result, the comparison would also pass
+        /// if the filter did not run.
+        fn assert_dependency_keeps_tokens(tokenizer: &mut LinderaTokenizer, dictionary_uri: &str) {
+            {
+                let lindera_tokens = tokenizer.tokenizer.tokenize(TEXT).unwrap();
+                assert!(!lindera_tokens.is_empty(), "no token with {dictionary_uri}");
+                assert!(
+                    lindera_tokens
+                        .iter()
+                        .all(|token| token.dependency().is_some()),
+                    "every token should have the result of the dependency analysis with {dictionary_uri}"
+                );
+            }
+
+            assert_eq!(
+                collect_tokens(tokenizer, TEXT),
+                token_stream_helper(TEXT, dictionary_uri)
+            );
+        }
+
+        #[test]
+        #[cfg(all(feature = "embed-ipadic", feature = "embed-dependency-ipadic"))]
+        fn test_dependency_ipadic() {
+            let mut tokenizer = tokenizer_with_dependency("ipadic");
+            assert_dependency_keeps_tokens(&mut tokenizer, "embedded://ipadic");
+        }
+
+        #[test]
+        #[cfg(all(feature = "embed-unidic", feature = "embed-dependency-unidic"))]
+        fn test_dependency_unidic() {
+            let mut tokenizer = tokenizer_with_dependency("unidic");
+            assert_dependency_keeps_tokens(&mut tokenizer, "embedded://unidic");
+        }
+
+        #[test]
+        #[cfg(all(feature = "embed-unidic-cwj", feature = "embed-dependency-unidic-cwj"))]
+        fn test_dependency_unidic_cwj() {
+            let mut tokenizer = tokenizer_with_dependency("unidic-cwj");
+            assert_dependency_keeps_tokens(&mut tokenizer, "embedded://unidic-cwj");
+        }
+
+        #[test]
+        #[cfg(all(feature = "embed-unidic-csj", feature = "embed-dependency-unidic-csj"))]
+        fn test_dependency_unidic_csj() {
+            let mut tokenizer = tokenizer_with_dependency("unidic-csj");
+            assert_dependency_keeps_tokens(&mut tokenizer, "embedded://unidic-csj");
+        }
+
+        /// A Lindera configuration file that names the token filter loads, with the
+        /// model given as `embedded://ipadic`.
+        #[test]
+        #[cfg(all(feature = "embed-ipadic", feature = "embed-dependency-ipadic"))]
+        fn test_dependency_from_file() {
+            let config_file = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests")
+                .join("fixtures")
+                .join("japanese_dependency.yml");
+            let mut tokenizer = LinderaTokenizer::from_file(&config_file)
+                .expect("from_file should load a configuration that names japanese_dependency");
+            assert_dependency_keeps_tokens(&mut tokenizer, "embedded://ipadic");
+        }
     }
 }
