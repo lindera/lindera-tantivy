@@ -301,21 +301,21 @@ token_filters:
 
 `japanese_dependency_pair` reads what `japanese_dependency` wrote on the tokens. Without `japanese_dependency` before it, the filter returns an error for a text that has a token, and `LinderaTokenizer` panics on it, since a Tantivy tokenizer cannot return an error. In an index, `add_document` returns `Ok`, the thread that indexes the document panics, and `commit` returns only "An error occurred in a thread": the message of the filter is in the output of the panic only.
 
-The 20 documents are in a group for each query: A for Q1 犬が人を噛んだ, B for Q2 駅に近いホテル, and C for Q3 頭痛を治す薬. A group has the text of its query, the same meaning in another word order, and the words of the query in other relations, or some of them, so that the ways find different documents:
+The 20 documents are in a group for each query, and the output gives what each query looks for on its line `intent`: A for Q1 犬が人を噛んだ, a dog that bites a person, the dog being the subject; B for Q2 駅に近いホテル, a hotel that is near the station; and C for Q3 頭痛を治す薬, a medicine that cures a headache. A group has the text of its query, the same meaning in another word order, and the words of the query in other relations, or some of them, so that the ways find different documents:
 
 - A1 to A8: the text of Q1, another word order, the roles reversed, a relative clause, the passive, every word in another event, no 犬, and 犬 alone.
 - B1 to B6: the text of Q2, another word order, every word with 近い on another word, 近く in place of 近い, no ホテル, and ホテル alone.
 - C1 to C6: the text of Q3, another word order, a means, the negation, every word in another relation, and 効く in place of 治す.
 
-The five ways, with the query of Q1:
+The five ways, each with its heading in the output, which says what it is for, and the query of Q1:
 
 | Way | Query of Q1 | Documents found |
 | --- | --- | --- |
-| OR: any of the words | A `BooleanQuery` of a `TermQuery` on `text` for 犬, 人 and 噛む, each with `Occur::Should` | Those with any of the words |
-| AND: all the words | The same with `Occur::Must` | Those with all of them |
-| Phrase: the words in order, at the distances of the query | `QueryParser` on `text` with `"犬が人を噛んだ"`, which gives a `PhraseQuery` of 犬 at 0, 人 at 2 and 噛む at 4 | Those with the words in the order of the query, at its distances |
-| OR + pairs | OR with `Occur::Must`, and with `Occur::Should` a `ConstScoreQuery` for each pair of the query: 0.25 for `人>噛む` and `犬>噛む` on `pairs_a`, and 0.5 for `人/を>噛む` and `犬/が>噛む` on `pairs_b` | Those of OR, with 0.25 added to the score for each pair A of the query that a document has, and 0.5 for each pair B ([Measuring the weights](#measuring-the-weights)) |
-| OR, a pair B | OR with `Occur::Must`, and with `Occur::Must` a `ConstScoreQuery` with the score 0 of the pairs B of the query, each with `Occur::Should` | Those of OR that have a pair B of the query |
+| OR: every document on the subject | A `BooleanQuery` of a `TermQuery` on `text` for 犬, 人 and 噛む, each with `Occur::Should` | Those with any of the words |
+| AND: every word, in any relation | The same with `Occur::Must` | Those with all of them |
+| Phrase: the text of the query itself | `QueryParser` on `text` with `"犬が人を噛んだ"`, which gives a `PhraseQuery` of 犬 at 0, 人 at 2 and 噛む at 4 | Those with the words in the order of the query, at its distances |
+| OR + pairs: the same relations first | OR with `Occur::Must`, and with `Occur::Should` a `ConstScoreQuery` for each pair of the query: 0.25 for `人>噛む` and `犬>噛む` on `pairs_a`, and 0.5 for `人/を>噛む` and `犬/が>噛む` on `pairs_b` | Those of OR, with 0.25 added to the score for each pair A of the query that a document has, and 0.5 for each pair B ([Measuring the weights](#measuring-the-weights)) |
+| OR, a pair B: only the documents where a word has the role of the query | OR with `Occur::Must`, and with `Occur::Must` a `ConstScoreQuery` with the score 0 of the pairs B of the query, `人/を>噛む` and `犬/が>噛む`, each with `Occur::Should` | Those of OR that have a pair B of the query: a word of the query with its particle and its head |
 
 Each way but OR + pairs scores a document by BM25 of its words in `text`. The documents of the same score are in the order they were added: the example writes the index on one thread, which keeps that order from run to run.
 
@@ -392,10 +392,11 @@ C6 頭痛に効く薬を探した。
 
 ## Queries
 Q1 犬が人を噛んだ
+   intent: a dog bites a person (the dog is the subject)
    words: 犬 人 噛む
    A: 人>噛む 犬>噛む
    B: 人/を>噛む 犬/が>噛む
-   [OR: any of the words] BooleanQuery(Should 犬, Should 人, Should 噛む)
+   [OR: every document on the subject] BooleanQuery(Should 犬, Should 人, Should 噛む)
       1.  3.43  A1 犬が人を噛んだ。
       2.  3.43  A2 人を犬が噛んだ。
       3.  3.43  A3 人が犬を噛んだ。
@@ -404,16 +405,16 @@ Q1 犬が人を噛んだ
       6.  2.55  A6 犬と遊んだ人が猫に噛まれた。
       7.  2.28  A7 猫が人を噛んだ。
       8.  1.29  A8 犬が吠えた。
-   [AND: all the words] BooleanQuery(Must 犬, Must 人, Must 噛む)
+   [AND: every word, in any relation] BooleanQuery(Must 犬, Must 人, Must 噛む)
       1.  3.43  A1 犬が人を噛んだ。
       2.  3.43  A2 人を犬が噛んだ。
       3.  3.43  A3 人が犬を噛んだ。
       4.  3.07  A5 人が犬に噛まれた。
       5.  2.55  A4 犬が噛んだ人が病院に運ばれた。
       6.  2.55  A6 犬と遊んだ人が猫に噛まれた。
-   [phrase: the words in order, at the distances of the query] PhraseQuery(犬@0 人@2 噛む@4)
+   [phrase: the text of the query itself] PhraseQuery(犬@0 人@2 噛む@4)
       1.  3.43  A1 犬が人を噛んだ。
-   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+   [OR + pairs: the same relations first; +0.25 a pair A, +0.5 a pair B]
       1.  4.93  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
       2.  4.93  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
       3.  3.93  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
@@ -422,65 +423,67 @@ Q1 犬が人を噛んだ
       6.  3.03  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
       7.  2.80  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
       8.  1.29  A8 犬が吠えた。
-   [OR, a pair B: OR, only the documents with a pair B of the query]
+   [OR, a pair B: only the documents where a word has the role of the query (人/を>噛む, 犬/が>噛む)]
       1.  3.43  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
       2.  3.43  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
       3.  2.55  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
       4.  2.28  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
 Q2 駅に近いホテル
+   intent: a hotel that is near the station
    words: 駅 近い ホテル
    A: 近い>ホテル 駅>近い
    B: 駅/に>近い
-   [OR: any of the words] BooleanQuery(Should 駅, Should 近い, Should ホテル)
+   [OR: every document on the subject] BooleanQuery(Should 駅, Should 近い, Should ホテル)
       1.  4.68  B2 そのホテルは駅に近い。
       2.  4.20  B1 駅に近いホテルに泊まった。
       3.  3.81  B3 駅から遠いが海に近いホテルだ。
       4.  2.87  B5 駅に近い公園で遊んだ。
       5.  2.67  B4 駅の近くのホテルを探した。
       6.  1.49  B6 ホテルの朝食がおいしい。
-   [AND: all the words] BooleanQuery(Must 駅, Must 近い, Must ホテル)
+   [AND: every word, in any relation] BooleanQuery(Must 駅, Must 近い, Must ホテル)
       1.  4.68  B2 そのホテルは駅に近い。
       2.  4.20  B1 駅に近いホテルに泊まった。
       3.  3.81  B3 駅から遠いが海に近いホテルだ。
-   [phrase: the words in order, at the distances of the query] PhraseQuery(駅@0 近い@2 ホテル@3)
+   [phrase: the text of the query itself] PhraseQuery(駅@0 近い@2 ホテル@3)
       1.  4.20  B1 駅に近いホテルに泊まった。
-   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+   [OR + pairs: the same relations first; +0.25 a pair A, +0.5 a pair B]
       1.  5.43  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
       2.  5.20  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
       3.  4.06  B3 駅から遠いが海に近いホテルだ。  (近い>ホテル)
       4.  3.62  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
       5.  2.67  B4 駅の近くのホテルを探した。
       6.  1.49  B6 ホテルの朝食がおいしい。
-   [OR, a pair B: OR, only the documents with a pair B of the query]
+   [OR, a pair B: only the documents where a word has the role of the query (駅/に>近い)]
       1.  4.68  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
       2.  4.20  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
       3.  2.87  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
 Q3 頭痛を治す薬
+   intent: a medicine that cures a headache
    words: 頭痛 治す 薬
    A: 治す>薬 頭痛>治す
    B: 頭痛/を>治す
-   [OR: any of the words] BooleanQuery(Should 頭痛, Should 治す, Should 薬)
+   [OR: every document on the subject] BooleanQuery(Should 頭痛, Should 治す, Should 薬)
       1.  4.31  C2 この薬は頭痛を治す。
       2.  4.31  C3 薬で頭痛を治した。
       3.  3.87  C1 頭痛を治す薬を買った。
       4.  3.21  C4 頭痛は治さずに放置した。薬は嫌いだ。
       5.  2.33  C6 頭痛に効く薬を探した。
       6.  1.93  C5 この薬を飲むと頭痛になることがある。
-   [AND: all the words] BooleanQuery(Must 頭痛, Must 治す, Must 薬)
+   [AND: every word, in any relation] BooleanQuery(Must 頭痛, Must 治す, Must 薬)
       1.  4.31  C2 この薬は頭痛を治す。
       2.  4.31  C3 薬で頭痛を治した。
       3.  3.87  C1 頭痛を治す薬を買った。
       4.  3.21  C4 頭痛は治さずに放置した。薬は嫌いだ。
-   [phrase: the words in order, at the distances of the query] PhraseQuery(頭痛@0 治す@2 薬@3)
+   [phrase: the text of the query itself] PhraseQuery(頭痛@0 治す@2 薬@3)
       1.  3.87  C1 頭痛を治す薬を買った。
-   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+   [OR + pairs: the same relations first; +0.25 a pair A, +0.5 a pair B]
       1.  5.06  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
       2.  5.06  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
       3.  4.87  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
       4.  3.46  C4 頭痛は治さずに放置した。薬は嫌いだ。  (頭痛>治す)
       5.  2.33  C6 頭痛に効く薬を探した。
       6.  1.93  C5 この薬を飲むと頭痛になることがある。
-   [OR, a pair B: OR, only the documents with a pair B of the query]
+   [OR, a pair B: only the documents where a word has the role of the query (頭痛/を>治す)]
       1.  4.31  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
       2.  4.31  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
       3.  3.87  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
@@ -541,7 +544,7 @@ The code is the same with both dictionaries, but for the parts of speech of the 
 With these documents, the words of the queries and the pairs are those of IPADIC, and each way finds the same documents in the same order. The scores differ: the field `text` keeps れる of 噛まれた and 運ばれた with IPADIC, and leaves it out with UniDic, so A4, A5 and A6 are shorter, and their words score higher. A5 人が犬に噛まれた then has the score of A1 to A3 by the words, and with OR + pairs that of A3, after which it stays, as it was added after A3:
 
 ```text
-   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+   [OR + pairs: the same relations first; +0.25 a pair A, +0.5 a pair B]
       1.  4.88  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
       2.  4.88  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
       3.  3.88  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)

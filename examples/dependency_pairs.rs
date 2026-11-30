@@ -129,11 +129,15 @@ mod example {
         ("C6", "頭痛に効く薬を探した。"),
     ];
 
-    /// The queries, as a user would type them.
-    const QUERIES: [(&str, &str); 3] = [
-        ("Q1", "犬が人を噛んだ"),
-        ("Q2", "駅に近いホテル"),
-        ("Q3", "頭痛を治す薬"),
+    /// The queries, as a user would type them, and what each looks for.
+    const QUERIES: [(&str, &str, &str); 3] = [
+        (
+            "Q1",
+            "犬が人を噛んだ",
+            "a dog bites a person (the dog is the subject)",
+        ),
+        ("Q2", "駅に近いホテル", "a hotel that is near the station"),
+        ("Q3", "頭痛を治す薬", "a medicine that cures a headache"),
     ];
 
     /// The boost for each pair A of the query that a document has.
@@ -319,19 +323,22 @@ mod example {
     ];
 
     impl Way {
-        /// The heading of the way in the output.
-        fn label(self) -> String {
+        /// The heading of the way in the output: its name and what it is for.
+        /// That of [`Way::WithPairB`] names the pairs B of `query`.
+        fn label(self, query: &Analyzed) -> String {
             match self {
-                Way::Any => "OR: any of the words".to_string(),
-                Way::All => "AND: all the words".to_string(),
-                Way::Phrase => {
-                    "phrase: the words in order, at the distances of the query".to_string()
-                }
+                Way::Any => "OR: every document on the subject".to_string(),
+                Way::All => "AND: every word, in any relation".to_string(),
+                Way::Phrase => "phrase: the text of the query itself".to_string(),
                 Way::WithPairs => format!(
-                    "OR + pairs: OR, plus {WEIGHT_A} for each pair A and {WEIGHT_B} for each pair B"
+                    "OR + pairs: the same relations first; +{WEIGHT_A} a pair A, +{WEIGHT_B} a pair B"
                 ),
                 Way::WithPairB => {
-                    "OR, a pair B: OR, only the documents with a pair B of the query".to_string()
+                    let pairs: Vec<&str> = query.pairs.b.iter().map(String::as_str).collect();
+                    format!(
+                        "OR, a pair B: only the documents where a word has the role of the query ({})",
+                        pairs.join(", ")
+                    )
                 }
             }
         }
@@ -562,13 +569,14 @@ mod example {
 
         println!();
         println!("## Queries");
-        for (name, text) in QUERIES {
+        for (name, text, intent) in QUERIES {
             let query = Analyzed {
                 text,
                 words: tokens(&index, fields.text, text)?,
                 pairs: Pairs::of(&index, fields, text)?,
             };
             println!("{name} {text}");
+            println!("   intent: {intent}");
             println!(
                 "   words: {}",
                 joined(query.words.iter().map(|(word, _)| word))
@@ -578,8 +586,8 @@ mod example {
 
             for way in WAYS {
                 match way.shown(&query) {
-                    Some(shown) => println!("   [{}] {shown}", way.label()),
-                    None => println!("   [{}]", way.label()),
+                    Some(shown) => println!("   [{}] {shown}", way.label(&query)),
+                    None => println!("   [{}]", way.label(&query)),
                 }
                 let ranking = rank(
                     &searcher,
