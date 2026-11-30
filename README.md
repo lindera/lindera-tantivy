@@ -314,7 +314,7 @@ The five ways, with the query of Q1:
 | OR: any of the words | A `BooleanQuery` of a `TermQuery` on `text` for 犬, 人 and 噛む, each with `Occur::Should` | Those with any of the words |
 | AND: all the words | The same with `Occur::Must` | Those with all of them |
 | Phrase: the words in order, at the distances of the query | `QueryParser` on `text` with `"犬が人を噛んだ"`, which gives a `PhraseQuery` of 犬 at 0, 人 at 2 and 噛む at 4 | Those with the words in the order of the query, at its distances |
-| OR + pairs | OR with `Occur::Must`, and with `Occur::Should` a `ConstScoreQuery` for each pair of the query: 1.0 for `人>噛む` and `犬>噛む` on `pairs_a`, and 2.0 for `人/を>噛む` and `犬/が>噛む` on `pairs_b` | Those of OR, with 1.0 added to the score for each pair A of the query that a document has, and 2.0 for each pair B |
+| OR + pairs | OR with `Occur::Must`, and with `Occur::Should` a `ConstScoreQuery` for each pair of the query: 0.25 for `人>噛む` and `犬>噛む` on `pairs_a`, and 0.5 for `人/を>噛む` and `犬/が>噛む` on `pairs_b` | Those of OR, with 0.25 added to the score for each pair A of the query that a document has, and 0.5 for each pair B ([Measuring the weights](#measuring-the-weights)) |
 | OR, a pair B | OR with `Occur::Must`, and with `Occur::Must` a `ConstScoreQuery` with the score 0 of the pairs B of the query, each with `Occur::Should` | Those of OR that have a pair B of the query |
 
 Each way but OR + pairs scores a document by BM25 of its words in `text`. The documents of the same score are in the order they were added: the example writes the index on one thread, which keeps that order from run to run.
@@ -413,14 +413,14 @@ Q1 犬が人を噛んだ
       6.  2.55  A6 犬と遊んだ人が猫に噛まれた。
    [phrase: the words in order, at the distances of the query] PhraseQuery(犬@0 人@2 噛む@4)
       1.  3.43  A1 犬が人を噛んだ。
-   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
-      1.  9.43  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      2.  9.43  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      3.  5.55  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
-      4.  5.43  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
-      5.  5.28  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
-      6.  5.07  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
-      7.  3.55  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+      1.  4.93  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  4.93  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  3.93  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
+      4.  3.57  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
+      5.  3.30  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      6.  3.03  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
+      7.  2.80  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
       8.  1.29  A8 犬が吠えた。
    [OR, a pair B: OR, only the documents with a pair B of the query]
       1.  3.43  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
@@ -444,11 +444,11 @@ Q2 駅に近いホテル
       3.  3.81  B3 駅から遠いが海に近いホテルだ。
    [phrase: the words in order, at the distances of the query] PhraseQuery(駅@0 近い@2 ホテル@3)
       1.  4.20  B1 駅に近いホテルに泊まった。
-   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
-      1.  8.20  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
-      2.  7.68  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
-      3.  5.87  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
-      4.  4.81  B3 駅から遠いが海に近いホテルだ。  (近い>ホテル)
+   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+      1.  5.43  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
+      2.  5.20  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
+      3.  4.06  B3 駅から遠いが海に近いホテルだ。  (近い>ホテル)
+      4.  3.62  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
       5.  2.67  B4 駅の近くのホテルを探した。
       6.  1.49  B6 ホテルの朝食がおいしい。
    [OR, a pair B: OR, only the documents with a pair B of the query]
@@ -473,11 +473,11 @@ Q3 頭痛を治す薬
       4.  3.21  C4 頭痛は治さずに放置した。薬は嫌いだ。
    [phrase: the words in order, at the distances of the query] PhraseQuery(頭痛@0 治す@2 薬@3)
       1.  3.87  C1 頭痛を治す薬を買った。
-   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
-      1.  7.87  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
-      2.  7.31  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
-      3.  7.31  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
-      4.  4.21  C4 頭痛は治さずに放置した。薬は嫌いだ。  (頭痛>治す)
+   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+      1.  5.06  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
+      2.  5.06  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
+      3.  4.87  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
+      4.  3.46  C4 頭痛は治さずに放置した。薬は嫌いだ。  (頭痛>治す)
       5.  2.33  C6 頭痛に効く薬を探した。
       6.  1.93  C5 この薬を飲むと頭痛になることがある。
    [OR, a pair B: OR, only the documents with a pair B of the query]
@@ -491,17 +491,44 @@ How to read it:
 - OR finds every document with a word of the query, down to A8 犬が吠えた and B6 ホテルの朝食がおいしい.
 - AND drops the documents without a word of the query: A7 and A8, B4 to B6, C5 and C6. It keeps the documents that have every word in another relation: A3, where a man bites a dog, A5 and A6, B3, a hotel near the sea and far from the station, and C4, which does not cure.
 - The phrase finds the text of the query alone: A1, B1 and C1. The same meaning in another word order, A2, B2 and C2, is not a phrase.
-- OR + pairs puts first the documents whose words relate as those of the query: A1 and A2, with the four pairs of Q1, B1, then B2, whose `ホテル>近い` is not the `近い>ホテル` of Q2, and C1, C2 and C3. A3 falls from third to fourth: its pairs are A only, and B tells the subject from the object. A4, where a dog bites, rises from fifth to third with `犬/が>噛む`. This is why B weighs more than A.
+- OR + pairs, with the weights measured on JQaRA, moves few documents: a pair is worth less than a word. It sets A1 and A2, with the four pairs of Q1, above A3, where a man bites a dog: the three have the same words and the same score by them, and A3 has the pairs A alone, as B tells the subject from the object. B1, with the three pairs of Q2, comes nearer to B2, whose `ホテル>近い` is not the `近い>ホテル` of Q2, and C1, with the three pairs of Q3, nearer to C2 and C3, but each stays where the words put it. A7 passes A6 with `人/を>噛む`.
 - OR, a pair B keeps the documents in which a word has the particle of the query and the same head: it drops A3, A5, the passive, and C4, whose 頭痛 has は, and keeps A7 and B5, which do not have every word.
 
 The limits, as the output shows them:
 
-- The passive gives other pairs: A5 人が犬に噛まれた, the event of Q1, has `犬/に>噛む` and `人/が>噛む`, so OR, a pair B drops it, and OR + pairs puts it below A7 猫が人を噛んだ.
+- The passive gives other pairs: A5 人が犬に噛まれた, the event of Q1, has `犬/に>噛む` and `人/が>噛む`, so OR, a pair B drops it, and OR + pairs gives it the pairs A alone, as to A3.
 - The pairs A do not tell negation apart: C4 頭痛は治さずに has `頭痛>治す`, which OR + pairs adds to its score.
-- A pair does not need the other words of the query: B5 駅に近い公園で遊んだ, without ホテル, is above B3, which has every word, with OR + pairs.
-- The order that the pairs give depends on how high the words score, and that depends on the engine and on the number of documents. A3, with the three words (3.43) and two pairs A, is above A7, without 犬 (2.28) and with a pair A and a pair B. lindera-sqlite puts A7 above A3: FTS5 scores the words lower, and the pair B of A7 weighs more than the word that it lacks. How much the pairs should weigh is #122.
+- A pair does not need the other words of the query: A7 猫が人を噛んだ, without 犬, passes A6, which has every word, with OR + pairs.
+- How far a pair moves a document depends on how high the words score, and that depends on the engine and on the documents. The weights here are those measured with Tantivy on JQaRA. lindera-sqlite adds 1.0 for a pair A and 2.0 for a pair B, with which FTS5, whose scores of the words are lower, puts A7, without 犬, above A3.
 - Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR, and OR + pairs without a pair, find them.
 - The analysis is not always right: from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of the bunsetsu (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
+
+#### Measuring the weights
+
+The weights of the pairs, 0.25 for a pair A and 0.5 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer. Its questions come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL). The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI does not run, measures them:
+
+- As the evaluator of JQaRA does, it ranks the candidates of each question among themselves, each as its title and its text, in an index of its own with the fields of the example, with IPADIC: 1,667 questions with 100 candidates each in the split test, and 1,737 with 50 in the split dev.
+- A candidate without a word of the question ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
+- It compares four ways: the words alone; the words plus a constant for each pair, as the example; the words plus the BM25 of the pairs times a weight; and the words times 1 plus a weight for each pair.
+- For each way, the weights for the pairs A and B with the best nDCG@10 on dev, each among six values, are measured on test. p is that of a paired randomization test of the nDCG@10 of each question against the words alone, with 10,000 rounds.
+
+| Way | Weights | nDCG@10 on dev | nDCG@10 on test | MRR@10 on test | p |
+| --- | --- | --- | --- | --- | --- |
+| Words alone | - | 0.7681 | 0.4848 | 0.7326 | - |
+| Words + constant per pair | A 0.25, B 0.5 | 0.7688 | 0.4874 | 0.7370 | 0.0022 |
+| Words + weight × BM25 of the pairs | A 0, B 0.1 | 0.7686 | 0.4862 | 0.7354 | 0.0161 |
+| Words × (1 + weight per pair) | A 0, B 0.1 | 0.7689 | 0.4871 | 0.7367 | 0.0089 |
+| Words + constant per pair, the former weights of the example | A 1, B 2 | - | 0.4828 | 0.7323 | 0.3443 |
+
+With small weights, the pairs raise nDCG@10 on test by 0.0026 over the words alone, and the pairs B do more than the pairs A, whose weight is 0 in two of the ways. The former weights of the example, 1.0 and 2.0, lowered it by 0.0020, which the test does not tell from chance. A constant for each pair, the simplest of the ways, does as well as the others. The words alone give 0.4848, where the card of JQaRA gives 0.458 for its BM25, which takes every token: the field `text` keeps the content words in their base forms. The relevant passages of JQaRA are those with the answer of a question, not those that state the relations of the question, so these numbers tell how much the pairs help to find the answers of quiz questions.
+
+Run it with the two files of JQaRA. It takes about 35 seconds on a machine with 32 cores:
+
+```shell
+curl -LO https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/main/data/dev-00000-of-00001.parquet
+curl -LO https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/main/data/test-00000-of-00001.parquet
+cargo run --release --manifest-path eval/Cargo.toml -- dev-00000-of-00001.parquet test-00000-of-00001.parquet
+```
 
 #### With UniDic
 
@@ -511,17 +538,17 @@ cargo run --example dependency_pairs --features embed-unidic,embed-dependency-un
 
 The code is the same with both dictionaries, but for the parts of speech of the content words. The base form of UniDic is in the column `orthographic_base_form`, which `japanese_dependency_pair` reads as `JapaneseBaseFormTokenFilter` does for the field `text`. UniDic gives a first level of their own to some words that IPADIC tags under the nouns, the verbs and the adjectives, and the field `text` keeps them too: 代名詞 (名詞,代名詞 in IPADIC), 形状詞 (名詞,形容動詞語幹) and 接尾辞 (名詞,接尾, 形容詞,接尾 and 動詞,接尾).
 
-With these documents, the words of the queries and the pairs are those of IPADIC, and each way finds the same documents. The scores differ: the field `text` keeps れる of 噛まれた and 運ばれた with IPADIC, and leaves it out with UniDic, so A4, A5 and A6 are shorter, and their words score higher. A5 人が犬に噛まれた then has the score of A1 to A3 by the words, and OR + pairs puts it above A7 in Q1, where IPADIC puts it below:
+With these documents, the words of the queries and the pairs are those of IPADIC, and each way finds the same documents in the same order. The scores differ: the field `text` keeps れる of 噛まれた and 運ばれた with IPADIC, and leaves it out with UniDic, so A4, A5 and A6 are shorter, and their words score higher. A5 人が犬に噛まれた then has the score of A1 to A3 by the words, and with OR + pairs that of A3, after which it stays, as it was added after A3:
 
 ```text
-   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
-      1.  9.38  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      2.  9.38  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      3.  5.74  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
-      4.  5.38  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
-      5.  5.38  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
-      6.  5.25  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
-      7.  3.74  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+   [OR + pairs: OR, plus 0.25 for each pair A and 0.5 for each pair B]
+      1.  4.88  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  4.88  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  3.88  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
+      4.  3.88  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
+      5.  3.49  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      6.  3.00  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
+      7.  2.99  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
       8.  1.28  A8 犬が吠えた。
 ```
 
