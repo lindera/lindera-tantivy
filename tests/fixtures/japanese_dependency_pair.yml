@@ -1,0 +1,15 @@
+# A Lindera configuration for a field of dependency pairs: the token filter
+# japanese_dependency, then japanese_dependency_pair with the form word_particle.
+# Read by the test test_pairs_from_file in tests/dependency_pairs.rs. It needs the
+# features embed-ipadic and embed-dependency-ipadic.
+segmenter:
+  mode: "normal"
+  dictionary: "embedded://ipadic"
+
+token_filters:
+  - kind: "japanese_dependency"
+    args:
+      model: "embedded://ipadic"
+  - kind: "japanese_dependency_pair"
+    args:
+      form: "word_particle"

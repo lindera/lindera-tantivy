@@ -277,6 +277,17 @@ impl LinderaTokenizer {
 impl Tokenizer for LinderaTokenizer {
     type TokenStream<'a> = LinderaTokenStream<'a>;
 
+    /// Tokenizes `text` with Lindera, with the character filters and the token
+    /// filters of the tokenizer.
+    ///
+    /// # Panics
+    ///
+    /// Panics when Lindera returns an error for `text`, since a Tantivy tokenizer
+    /// cannot return one. The token filter `japanese_dependency_pair` without
+    /// `japanese_dependency` before it is such a case: it returns an error for a
+    /// text that has a token. In an index, the thread that indexes the document
+    /// panics, `IndexWriter::add_document` has returned `Ok`, and
+    /// `IndexWriter::commit` returns an error.
     #[inline]
     fn token_stream<'a>(&'a mut self, text: &'a str) -> LinderaTokenStream<'a> {
         self.token.reset();
