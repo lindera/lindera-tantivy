@@ -1,24 +1,37 @@
-//! Search with dependency pairs: the dependencies that the token filter
-//! `japanese_dependency` finds, made into terms by the token filter
-//! `japanese_dependency_pair` and indexed in fields of their own, boost the
-//! documents of a query.
+//! Search with dependency pairs: five ways to query the same index, three with
+//! the words of the query and two with the dependency pairs that the token
+//! filters `japanese_dependency` and `japanese_dependency_pair` make.
 //!
 //! A Tantivy token holds only the text, the offsets and the position, so the
 //! dependencies themselves cannot reach an index. `japanese_dependency_pair`
 //! replaces the tokens of a text with one token for each bunsetsu that depends
 //! on another, a pair of words such as `頭痛>治す`, so `LinderaTokenizer` with
-//! the two filters is the tokenizer of a field of pairs. The example has a field
-//! for each form of the filter:
+//! the two filters is the tokenizer of a field of pairs. A document has its text
+//! as it is in three fields:
 //!
+//! - `text`, with the content words of the text in their base forms;
 //! - `pairs_a`, with the pairs A of `PairForm::Word` (`form: word`), such as
 //!   `頭痛>治す`;
 //! - `pairs_b`, with the pairs B of `PairForm::WordParticle`
 //!   (`form: word_particle`), such as `頭痛/を>治す`.
 //!
-//! A document has its text as it is in the field `text` and in the two fields
-//! of pairs. The pairs of a query are the tokens that `Index::tokenizer_for_field`
-//! gives for it, each taken once: a text that has a pair twice gives it twice,
-//! and a document would get the boost of the pair twice. Each pair is a
+//! The words and the pairs of a query are the tokens that
+//! `Index::tokenizer_for_field` gives for it. The five ways:
+//!
+//! - OR: a `BooleanQuery` of a `TermQuery` for each word, with `Occur::Should`.
+//! - AND: the same with `Occur::Must`.
+//! - The phrase: `QueryParser` with the query in double quotes, which gives a
+//!   `PhraseQuery` of the words at their positions in the query. The filters of
+//!   the field `text` drop tokens and leave their positions empty, so the phrase
+//!   finds the words in the order of the query and at its distances: 犬が人を噛んだ
+//!   has 犬, 人 and 噛む at 0, 2 and 4.
+//! - OR + pairs: OR, with a constant added to the score of a document for each
+//!   pair of the query that it has.
+//! - OR, a pair B: OR, only the documents that have a pair B of the query, by the
+//!   score of their words.
+//!
+//! Each pair of a query is taken once: a text that has a pair twice gives it
+//! twice, and a document would get the boost of the pair twice. Each pair is a
 //! `TermQuery`. `QueryParser` does not fit a field of pairs: it makes a phrase of
 //! a text that gives two pairs or more.
 //!
@@ -73,33 +86,53 @@ mod example {
     use lindera::token::Token;
     use lindera_tantivy::tokenizer::LinderaTokenizer;
     use tantivy::collector::TopDocs;
-    use tantivy::query::{BooleanQuery, ConstScoreQuery, Occur, Query, TermQuery};
+    use tantivy::query::{BooleanQuery, ConstScoreQuery, Occur, Query, QueryParser, TermQuery};
     use tantivy::schema::{
         Field, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing, TextOptions, Value,
     };
     use tantivy::tokenizer::TokenStream;
     use tantivy::{Index, Searcher, TantivyDocument, Term, doc};
 
-    /// The documents: four on dogs that bite, three on cheap hotels near a
-    /// station, and four on a medicine for a headache.
-    const DOCUMENTS: [(&str, &str); 11] = [
-        ("A1", "散歩中の犬が通行人を噛んだ。"),
-        ("A2", "男が警察犬を噛んで逮捕された。"),
-        ("A3", "人が犬を噛むとニュースになる。"),
-        ("A4", "犬に噛まれた人が病院に運ばれた。"),
-        ("B1", "安いホテルが駅の近くに多い。"),
-        ("B2", "駅の近くの安い居酒屋とホテルを紹介する。"),
-        ("B3", "ホテルは高いが、朝食は安い。"),
-        ("C1", "この薬は頭痛を治す効果がある。"),
-        ("C2", "頭痛を素早く治す市販薬の選び方を解説する。"),
-        ("C3", "この薬を飲むと頭痛になることがある。"),
+    /// The documents: a group for each query, A for Q1, B for Q2 and C for Q3.
+    ///
+    /// Each group has the text of its query, the same meaning in other words,
+    /// and the words of the query in other relations, or some of them, so that
+    /// the ways to query find different documents. The example of lindera-sqlite
+    /// has the same documents and queries.
+    const DOCUMENTS: [(&str, &str); 20] = [
+        // The same sentence, the same in another word order, the roles reversed,
+        // a relative clause, the passive, every word in another event, no 犬, and
+        // 犬 alone.
+        ("A1", "犬が人を噛んだ。"),
+        ("A2", "人を犬が噛んだ。"),
+        ("A3", "人が犬を噛んだ。"),
+        ("A4", "犬が噛んだ人が病院に運ばれた。"),
+        ("A5", "人が犬に噛まれた。"),
+        ("A6", "犬と遊んだ人が猫に噛まれた。"),
+        ("A7", "猫が人を噛んだ。"),
+        ("A8", "犬が吠えた。"),
+        // The same phrase, the same in another word order, every word with 近い
+        // on another word, 近く in place of 近い, no ホテル, and ホテル alone.
+        ("B1", "駅に近いホテルに泊まった。"),
+        ("B2", "そのホテルは駅に近い。"),
+        ("B3", "駅から遠いが海に近いホテルだ。"),
+        ("B4", "駅の近くのホテルを探した。"),
+        ("B5", "駅に近い公園で遊んだ。"),
+        ("B6", "ホテルの朝食がおいしい。"),
+        // The same phrase, the same in another word order, a means, the negation,
+        // every word in another relation, and 効く in place of 治す.
+        ("C1", "頭痛を治す薬を買った。"),
+        ("C2", "この薬は頭痛を治す。"),
+        ("C3", "薬で頭痛を治した。"),
         ("C4", "頭痛は治さずに放置した。薬は嫌いだ。"),
+        ("C5", "この薬を飲むと頭痛になることがある。"),
+        ("C6", "頭痛に効く薬を探した。"),
     ];
 
     /// The queries, as a user would type them.
     const QUERIES: [(&str, &str); 3] = [
-        ("Q1", "犬が人を噛んだ事件"),
-        ("Q2", "駅に近い安いホテル"),
+        ("Q1", "犬が人を噛んだ"),
+        ("Q2", "駅に近いホテル"),
         ("Q3", "頭痛を治す薬"),
     ];
 
@@ -180,16 +213,26 @@ mod example {
         Ok(tokenizer)
     }
 
-    /// The texts of the tokens that the tokenizer of `field` gives for `text`,
-    /// as the index gets them.
-    fn tokens(index: &Index, field: Field, text: &str) -> tantivy::Result<Vec<String>> {
+    /// The texts and the positions of the tokens that the tokenizer of `field`
+    /// gives for `text`, as the index gets them.
+    fn tokens(index: &Index, field: Field, text: &str) -> tantivy::Result<Vec<(String, usize)>> {
         let mut tokenizer = index.tokenizer_for_field(field)?;
         let mut token_stream = tokenizer.token_stream(text);
         let mut tokens = Vec::new();
         while token_stream.advance() {
-            tokens.push(token_stream.token().text.clone());
+            let token = token_stream.token();
+            tokens.push((token.text.clone(), token.position));
         }
         Ok(tokens)
+    }
+
+    /// The fields of the index.
+    #[derive(Clone, Copy)]
+    struct Fields {
+        id: Field,
+        text: Field,
+        pairs_a: Field,
+        pairs_b: Field,
     }
 
     /// The pairs of a text, each once.
@@ -203,24 +246,199 @@ mod example {
     impl Pairs {
         /// The pairs of `text`, from the tokenizers of the fields `pairs_a` and
         /// `pairs_b`.
-        fn of(index: &Index, pairs_a: Field, pairs_b: Field, text: &str) -> tantivy::Result<Self> {
+        fn of(index: &Index, fields: Fields, text: &str) -> tantivy::Result<Self> {
+            let set = |field| -> tantivy::Result<BTreeSet<String>> {
+                Ok(tokens(index, field, text)?
+                    .into_iter()
+                    .map(|(pair, _)| pair)
+                    .collect())
+            };
             Ok(Self {
-                a: tokens(index, pairs_a, text)?.into_iter().collect(),
-                b: tokens(index, pairs_b, text)?.into_iter().collect(),
+                a: set(fields.pairs_a)?,
+                b: set(fields.pairs_b)?,
             })
+        }
+
+        /// The pairs of `self` that `other` has too, A first.
+        fn shared<'a>(&'a self, other: &'a Pairs) -> impl Iterator<Item = &'a String> {
+            self.a
+                .intersection(&other.a)
+                .chain(self.b.intersection(&other.b))
         }
     }
 
-    /// Joins the pairs of a set with spaces, for the output.
-    fn joined<'a>(pairs: impl IntoIterator<Item = &'a String>) -> String {
-        pairs
+    /// Joins the words or the pairs with spaces, for the output.
+    fn joined<'a>(items: impl IntoIterator<Item = &'a String>) -> String {
+        items
             .into_iter()
             .map(String::as_str)
             .collect::<Vec<_>>()
             .join(" ")
     }
 
-    /// The names and the scores of the documents that `query` finds, best first.
+    /// A query, analyzed by the tokenizers of the fields.
+    struct Analyzed<'a> {
+        /// The text of the query, as typed.
+        text: &'a str,
+        /// Its words and their positions, from the field `text`.
+        words: Vec<(String, usize)>,
+        /// Its pairs.
+        pairs: Pairs,
+    }
+
+    /// A way to query the documents. Each scores a document by BM25 of its
+    /// words, but [`Way::WithPairs`], and the documents of the same score are in
+    /// the order they were added.
+    #[derive(Clone, Copy)]
+    enum Way {
+        /// The documents with any of the words of the query.
+        Any,
+        /// The documents with all of them.
+        All,
+        /// The documents with them in the order of the query, at its distances.
+        Phrase,
+        /// The documents of [`Way::Any`], with [`WEIGHT_A`] added to the score
+        /// for each pair A of the query that a document has, and [`WEIGHT_B`]
+        /// for each pair B.
+        WithPairs,
+        /// The documents of [`Way::Any`] that have a pair B of the query.
+        WithPairB,
+    }
+
+    /// The ways, in the order of the output.
+    const WAYS: [Way; 5] = [
+        Way::Any,
+        Way::All,
+        Way::Phrase,
+        Way::WithPairs,
+        Way::WithPairB,
+    ];
+
+    impl Way {
+        /// The heading of the way in the output.
+        fn label(self) -> String {
+            match self {
+                Way::Any => "OR: any of the words".to_string(),
+                Way::All => "AND: all the words".to_string(),
+                Way::Phrase => {
+                    "phrase: the words in order, at the distances of the query".to_string()
+                }
+                Way::WithPairs => format!(
+                    "OR + pairs: OR, plus {WEIGHT_A:.1} for each pair A and {WEIGHT_B:.1} for each pair B"
+                ),
+                Way::WithPairB => {
+                    "OR, a pair B: OR, only the documents with a pair B of the query".to_string()
+                }
+            }
+        }
+
+        /// The query of the way, as the output shows it, for the ways with the
+        /// words alone.
+        fn shown(self, query: &Analyzed) -> Option<String> {
+            let words = |occur: &str| {
+                let clauses: Vec<String> = query
+                    .words
+                    .iter()
+                    .map(|(word, _)| format!("{occur} {word}"))
+                    .collect();
+                format!("BooleanQuery({})", clauses.join(", "))
+            };
+            match self {
+                Way::Any => Some(words("Should")),
+                Way::All => Some(words("Must")),
+                Way::Phrase => {
+                    let terms: Vec<String> = query
+                        .words
+                        .iter()
+                        .map(|(word, position)| format!("{word}@{position}"))
+                        .collect();
+                    Some(format!("PhraseQuery({})", terms.join(" ")))
+                }
+                Way::WithPairs | Way::WithPairB => None,
+            }
+        }
+
+        /// Whether the way uses the pairs, whose matches the output shows.
+        fn uses_pairs(self) -> bool {
+            matches!(self, Way::WithPairs | Way::WithPairB)
+        }
+
+        /// The Tantivy query of the way for `query`.
+        fn query(
+            self,
+            index: &Index,
+            fields: Fields,
+            query: &Analyzed,
+        ) -> Result<Box<dyn Query>, Box<dyn Error>> {
+            // The term `text` of `field`.
+            let term = |field, text: &str, option| -> Box<dyn Query> {
+                Box::new(TermQuery::new(Term::from_field_text(field, text), option))
+            };
+            // The words of the query, each a clause with `occur`.
+            let words = |occur| {
+                BooleanQuery::new(
+                    query
+                        .words
+                        .iter()
+                        .map(|(word, _)| {
+                            (occur, term(fields.text, word, IndexRecordOption::WithFreqs))
+                        })
+                        .collect(),
+                )
+            };
+            // The pairs of `pairs` in `field`, each adding `weight` when a
+            // document has it.
+            let boosts = |field, pairs: &BTreeSet<String>, weight| {
+                pairs
+                    .iter()
+                    .map(|pair| -> (Occur, Box<dyn Query>) {
+                        let pair = term(field, pair, IndexRecordOption::Basic);
+                        (Occur::Should, Box::new(ConstScoreQuery::new(pair, weight)))
+                    })
+                    .collect::<Vec<_>>()
+            };
+            Ok(match self {
+                Way::Any => Box::new(words(Occur::Should)),
+                Way::All => Box::new(words(Occur::Must)),
+                Way::Phrase => QueryParser::for_index(index, vec![fields.text])
+                    .parse_query(&format!("\"{}\"", query.text))?,
+                Way::WithPairs => {
+                    let mut clauses: Vec<(Occur, Box<dyn Query>)> =
+                        vec![(Occur::Must, Box::new(words(Occur::Should)))];
+                    clauses.extend(boosts(fields.pairs_a, &query.pairs.a, WEIGHT_A));
+                    clauses.extend(boosts(fields.pairs_b, &query.pairs.b, WEIGHT_B));
+                    Box::new(BooleanQuery::new(clauses))
+                }
+                Way::WithPairB => {
+                    // A document must have a pair B of the query, which adds
+                    // nothing to its score.
+                    let pair_b = BooleanQuery::new(
+                        query
+                            .pairs
+                            .b
+                            .iter()
+                            .map(|pair| {
+                                (
+                                    Occur::Should,
+                                    term(fields.pairs_b, pair, IndexRecordOption::Basic),
+                                )
+                            })
+                            .collect(),
+                    );
+                    Box::new(BooleanQuery::new(vec![
+                        (Occur::Must, Box::new(words(Occur::Should))),
+                        (
+                            Occur::Must,
+                            Box::new(ConstScoreQuery::new(Box::new(pair_b), 0.0)),
+                        ),
+                    ]))
+                }
+            })
+        }
+    }
+
+    /// The names and the scores of the documents that `query` finds, best
+    /// first.
     fn rank(
         searcher: &Searcher,
         query: &dyn Query,
@@ -268,8 +486,9 @@ mod example {
             )
         };
 
-        // The field text has the content words in their base forms; the fields
-        // pairs_a and pairs_b have the pairs A and B of the same text.
+        // The field text has the content words in their base forms, with their
+        // positions for the phrase; the fields pairs_a and pairs_b have the
+        // pairs A and B of the same text.
         let pairs_options = |tokenizer: &str| {
             TextOptions::default().set_indexing_options(
                 TextFieldIndexing::default()
@@ -278,19 +497,21 @@ mod example {
             )
         };
         let mut schema_builder = Schema::builder();
-        let id = schema_builder.add_text_field("id", STRING | STORED);
-        let text = schema_builder.add_text_field(
-            "text",
-            TextOptions::default()
-                .set_indexing_options(
-                    TextFieldIndexing::default()
-                        .set_tokenizer("lang_ja")
-                        .set_index_option(IndexRecordOption::WithFreqsAndPositions),
-                )
-                .set_stored(),
-        );
-        let pairs_a = schema_builder.add_text_field("pairs_a", pairs_options("pairs_a"));
-        let pairs_b = schema_builder.add_text_field("pairs_b", pairs_options("pairs_b"));
+        let fields = Fields {
+            id: schema_builder.add_text_field("id", STRING | STORED),
+            text: schema_builder.add_text_field(
+                "text",
+                TextOptions::default()
+                    .set_indexing_options(
+                        TextFieldIndexing::default()
+                            .set_tokenizer("lang_ja")
+                            .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+                    )
+                    .set_stored(),
+            ),
+            pairs_a: schema_builder.add_text_field("pairs_a", pairs_options("pairs_a")),
+            pairs_b: schema_builder.add_text_field("pairs_b", pairs_options("pairs_b")),
+        };
         let index = Index::create_in_ram(schema_builder.build());
 
         let mut tokenizer = LinderaTokenizer::from_segmenter(Segmenter::new(
@@ -311,24 +532,24 @@ mod example {
         );
 
         println!("## Documents");
-        let mut document_pairs = BTreeMap::new();
+        let mut documents = BTreeMap::new();
         // One thread writes the index, so that the documents of the same score
         // are in the order they were added. With several threads, the segment
         // that a document goes to, and with it that order, changes from run to
-        // run: A3 and A4 have the same score in Q1 with UniDic.
+        // run.
         let mut index_writer = index.writer_with_num_threads(1, 50_000_000)?;
         for (name, body) in DOCUMENTS {
-            let pairs = Pairs::of(&index, pairs_a, pairs_b, body)?;
+            let pairs = Pairs::of(&index, fields, body)?;
             println!("{name} {body}");
             println!("   A: {}", joined(&pairs.a));
             println!("   B: {}", joined(&pairs.b));
             index_writer.add_document(doc!(
-                id => name,
-                text => body,
-                pairs_a => body,
-                pairs_b => body,
+                fields.id => name,
+                fields.text => body,
+                fields.pairs_a => body,
+                fields.pairs_b => body,
             ))?;
-            document_pairs.insert(name, pairs);
+            documents.insert(name, (body, pairs));
         }
         index_writer.commit()?;
 
@@ -337,77 +558,43 @@ mod example {
 
         println!();
         println!("## Queries");
-        for (name, query_text) in QUERIES {
-            let words = tokens(&index, text, query_text)?;
-            let pairs = Pairs::of(&index, pairs_a, pairs_b, query_text)?;
-            println!("{name} {query_text}");
-            println!("   words: {}", words.join(" "));
-            println!("   A: {}", joined(&pairs.a));
-            println!("   B: {}", joined(&pairs.b));
-
-            // By the words: BM25 over the field text, each word on its own.
-            let by_words = BooleanQuery::new(
-                words
-                    .iter()
-                    .map(|word| -> (Occur, Box<dyn Query>) {
-                        (
-                            Occur::Should,
-                            Box::new(TermQuery::new(
-                                Term::from_field_text(text, word),
-                                IndexRecordOption::WithFreqs,
-                            )),
-                        )
-                    })
-                    .collect(),
+        for (name, text) in QUERIES {
+            let query = Analyzed {
+                text,
+                words: tokens(&index, fields.text, text)?,
+                pairs: Pairs::of(&index, fields, text)?,
+            };
+            println!("{name} {text}");
+            println!(
+                "   words: {}",
+                joined(query.words.iter().map(|(word, _)| word))
             );
+            println!("   A: {}", joined(&query.pairs.a));
+            println!("   B: {}", joined(&query.pairs.b));
 
-            // With the pairs: the documents of the words, each with a constant
-            // added for each pair of the query that it has. The pairs reorder
-            // the documents and add none.
-            let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-                vec![(Occur::Must, Box::new(by_words.clone()))];
-            for (terms, field, weight) in
-                [(&pairs.a, pairs_a, WEIGHT_A), (&pairs.b, pairs_b, WEIGHT_B)]
-            {
-                for term in terms {
-                    clauses.push((
-                        Occur::Should,
-                        Box::new(ConstScoreQuery::new(
-                            Box::new(TermQuery::new(
-                                Term::from_field_text(field, term),
-                                IndexRecordOption::Basic,
-                            )),
-                            weight,
-                        )),
-                    ));
+            for way in WAYS {
+                match way.shown(&query) {
+                    Some(shown) => println!("   [{}] {shown}", way.label()),
+                    None => println!("   [{}]", way.label()),
                 }
-            }
-            let with_pairs = BooleanQuery::new(clauses);
-
-            let left = rank(&searcher, &by_words, id)?;
-            let right = rank(&searcher, &with_pairs, id)?;
-            println!("   by the words    with the pairs");
-            for (rank, ((left_name, left_score), (right_name, right_score))) in
-                left.iter().zip(right.iter()).enumerate()
-            {
-                let matched = document_pairs
-                    .get(right_name.as_str())
-                    .map(|document| {
-                        joined(
-                            pairs
-                                .a
-                                .iter()
-                                .filter(|term| document.a.contains(*term))
-                                .chain(pairs.b.iter().filter(|term| document.b.contains(*term))),
-                        )
-                    })
-                    .unwrap_or_default();
-                let line = format!(
-                    "   {}. {left_name} {left_score:5.2}    {}. {right_name} {right_score:5.2}  {matched}",
-                    rank + 1,
-                    rank + 1
-                );
-                println!("{}", line.trim_end());
+                let ranking = rank(
+                    &searcher,
+                    way.query(&index, fields, &query)?.as_ref(),
+                    fields.id,
+                )?;
+                if ranking.is_empty() {
+                    println!("      (no document)");
+                }
+                for (place, (document, score)) in ranking.iter().enumerate() {
+                    let (body, pairs) = &documents[document.as_str()];
+                    let matched = joined(query.pairs.shared(pairs));
+                    let line = if way.uses_pairs() && !matched.is_empty() {
+                        format!("{document} {body}  ({matched})")
+                    } else {
+                        format!("{document} {body}")
+                    };
+                    println!("      {}. {score:5.2}  {line}", place + 1);
+                }
             }
         }
         Ok(())
