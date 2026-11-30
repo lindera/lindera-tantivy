@@ -1,0 +1,33 @@
+[package]
+name = "lindera-tantivy-eval"
+version = "0.1.0"
+edition = "2024"
+description = "Measures the ways to rank with the dependency pairs of lindera-tantivy on JQaRA."
+license = "MIT"
+publish = false
+
+# A project of its own, out of the package lindera-tantivy: its dependency on parquet does
+# not reach the builds of lindera-tantivy and its tests.
+[workspace]
+
+[dependencies]
+lindera = "7.2.0"
+lindera-tantivy = { path = "..", features = [
+    "embed-ipadic",
+    "embed-dependency-ipadic",
+] }
+parquet = { version = "60.2.0", default-features = false, features = [
+    "lz4",
+    "snap",
+    "zstd",
+] }
+tantivy = "0.27.0"
+
+[profile.release]
+debug = false
+
+[profile.dev.build-override]
+opt-level = 3
+
+[profile.release.build-override]
+opt-level = 3

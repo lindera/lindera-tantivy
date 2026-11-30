@@ -137,11 +137,15 @@ mod example {
     ];
 
     /// The boost for each pair A of the query that a document has.
-    const WEIGHT_A: f32 = 1.0;
+    ///
+    /// The weights of the pairs are those with the best nDCG@10 on the split dev
+    /// of JQaRA, among 0, 0.25, 0.5, 1, 2 and 4 for each: the program in `eval/`
+    /// measures them, and the README gives the results.
+    const WEIGHT_A: f32 = 0.25;
 
     /// The boost for each pair B of the query that a document has. B names the
     /// particle, which tells the subject from the object, so it weighs more.
-    const WEIGHT_B: f32 = 2.0;
+    const WEIGHT_B: f32 = 0.5;
 
     /// A dictionary that the example runs with.
     struct Dictionary {
@@ -324,7 +328,7 @@ mod example {
                     "phrase: the words in order, at the distances of the query".to_string()
                 }
                 Way::WithPairs => format!(
-                    "OR + pairs: OR, plus {WEIGHT_A:.1} for each pair A and {WEIGHT_B:.1} for each pair B"
+                    "OR + pairs: OR, plus {WEIGHT_A} for each pair A and {WEIGHT_B} for each pair B"
                 ),
                 Way::WithPairB => {
                     "OR, a pair B: OR, only the documents with a pair B of the query".to_string()
