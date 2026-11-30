@@ -38,12 +38,22 @@
 //!   `embed-dependency-unidic-csj` - the token filter, with the model for the dictionary
 //!   embedded (`model: "embedded://ipadic"` and so on)
 //!
-//! The result of the analysis is not indexed. The filter adds, removes and rewrites no
-//! token, and a Tantivy token holds only the text, the offsets and the position, so an
+//! The filter alone puts nothing of its result in an index. It adds, removes and rewrites
+//! no token, and a Tantivy token holds only the text, the offsets and the position, so an
 //! index gets the same terms with the filter as without it, and the analysis takes time.
 //! The features let [`LinderaTokenizer::from_file`](tokenizer::LinderaTokenizer::from_file)
 //! load a Lindera configuration file that names the filter, which Lindera rejects without
 //! them.
+//!
+//! The token filter `japanese_dependency_pair` of Lindera, which is in every build, makes
+//! terms of the result. After `japanese_dependency`, it replaces the tokens of a text with
+//! one token for each bunsetsu that depends on another: a pair of words such as `頭痛>治す`
+//! (`form: word`) or `頭痛/を>治す` (`form: word_particle`). A `LinderaTokenizer` with the
+//! two filters is then the tokenizer of a field of pairs, next to the field of the text.
+//! The section [Search with dependency pairs](https://github.com/lindera/lindera-tantivy#search-with-dependency-pairs)
+//! of the README shows how to index and query the pairs. Without `japanese_dependency`
+//! before it, `japanese_dependency_pair` returns an error for a text that has a token, and
+//! the tokenizer panics on it.
 //!
 //! # Examples
 //!
@@ -51,8 +61,8 @@
 //!
 //! ```toml
 //! [dependencies]
-//! lindera = "7.1.0"
-//! lindera-tantivy = { version = "7.1.0", features = ["embed-ipadic"] }
+//! lindera = "7.2.0"
+//! lindera-tantivy = { version = "7.2.0", features = ["embed-ipadic"] }
 //! tantivy = "0.27"
 //! ```
 //!

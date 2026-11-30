@@ -1,12 +1,34 @@
 //! Search with dependency pairs: the dependencies that the token filter
-//! `japanese_dependency` finds, indexed as terms of a field of their own, boost
-//! the documents of a query.
+//! `japanese_dependency` finds, made into terms by the token filter
+//! `japanese_dependency_pair` and indexed in fields of their own, boost the
+//! documents of a query.
 //!
 //! A Tantivy token holds only the text, the offsets and the position, so the
-//! dependencies cannot reach an index through `LinderaTokenizer`. This example
-//! calls Lindera itself to make pairs of words from the dependencies, puts them
-//! in a second field, and adds a constant to the score of a document for each
-//! pair of the query that the document has.
+//! dependencies themselves cannot reach an index. `japanese_dependency_pair`
+//! replaces the tokens of a text with one token for each bunsetsu that depends
+//! on another, a pair of words such as `頭痛>治す`, so `LinderaTokenizer` with
+//! the two filters is the tokenizer of a field of pairs. The example has a field
+//! for each form of the filter:
+//!
+//! - `pairs_a`, with the pairs A of `PairForm::Word` (`form: word`), such as
+//!   `頭痛>治す`;
+//! - `pairs_b`, with the pairs B of `PairForm::WordParticle`
+//!   (`form: word_particle`), such as `頭痛/を>治す`.
+//!
+//! A document has its text as it is in the field `text` and in the two fields
+//! of pairs. The pairs of a query are the tokens that `Index::tokenizer_for_field`
+//! gives for it, each taken once: a text that has a pair twice gives it twice,
+//! and a document would get the boost of the pair twice. Each pair is a
+//! `TermQuery`. `QueryParser` does not fit a field of pairs: it makes a phrase of
+//! a text that gives two pairs or more.
+//!
+//! `japanese_dependency_pair` reads what `japanese_dependency` wrote on the
+//! tokens, and returns an error for a text that has a token when
+//! `japanese_dependency` is not before it. A Tantivy tokenizer cannot return an
+//! error, so `LinderaTokenizer` panics on it. In an index, `add_document` returns
+//! `Ok`, the thread that indexes the document panics, and `commit` returns only
+//! "An error occurred in a thread": the message of the filter is in the output
+//! of the panic only.
 //!
 //! The section "Search with dependency pairs" of the README shows the output and
 //! how to read it. The first argument chooses the dictionary, `ipadic` (the
@@ -41,12 +63,14 @@ mod example {
     use lindera::LinderaResult;
     use lindera::analysis::token_filter::japanese_base_form::JapaneseBaseFormTokenFilter;
     use lindera::analysis::token_filter::japanese_dependency::JapaneseDependencyTokenFilter;
+    use lindera::analysis::token_filter::japanese_dependency_pair::{
+        JapaneseDependencyPairTokenFilter, PairForm,
+    };
     use lindera::analysis::token_filter::{BoxTokenFilter, TokenFilter};
-    use lindera::analysis::tokenizer::Tokenizer;
     use lindera::dictionary::load_dictionary;
     use lindera::mode::Mode;
     use lindera::segmenter::Segmenter;
-    use lindera::token::{BunsetsuRole, Token};
+    use lindera::token::Token;
     use lindera_tantivy::tokenizer::LinderaTokenizer;
     use tantivy::collector::TopDocs;
     use tantivy::query::{BooleanQuery, ConstScoreQuery, Occur, Query, TermQuery};
@@ -72,7 +96,7 @@ mod example {
         ("C4", "頭痛は治さずに放置した。薬は嫌いだ。"),
     ];
 
-    /// The queries, as a user would type them, without 。 (see [`end_sentence`]).
+    /// The queries, as a user would type them.
     const QUERIES: [(&str, &str); 3] = [
         ("Q1", "犬が人を噛んだ事件"),
         ("Q2", "駅に近い安いホテル"),
@@ -137,129 +161,53 @@ mod example {
         }
     }
 
-    /// A bunsetsu of a text.
-    struct Bunsetsu {
-        /// The surfaces of its tokens.
-        text: String,
-        /// The number of the bunsetsu it depends on, in the same sentence.
-        head: Option<u32>,
-        /// The base form of its head word.
-        word: Option<String>,
-        /// Its function word, when that is a particle.
-        particle: Option<String>,
+    /// Builds the tokenizer of a field of pairs of the form `form`:
+    /// `LinderaTokenizer` with the token filter `japanese_dependency`, with the
+    /// model that the feature `embed-dependency-<dictionary>` embeds, and the
+    /// token filter `japanese_dependency_pair` after it.
+    fn pair_tokenizer(dictionary: &str, form: PairForm) -> LinderaResult<LinderaTokenizer> {
+        let mut tokenizer = LinderaTokenizer::from_segmenter(Segmenter::new(
+            Mode::Normal,
+            load_dictionary(&format!("embedded://{dictionary}"))?,
+            None,
+        ));
+        tokenizer.append_token_filter(BoxTokenFilter::from(
+            JapaneseDependencyTokenFilter::from_embedded(dictionary)?,
+        ));
+        tokenizer.append_token_filter(BoxTokenFilter::from(
+            JapaneseDependencyPairTokenFilter::new(form),
+        ));
+        Ok(tokenizer)
     }
 
-    /// The dependency pairs of a text.
+    /// The texts of the tokens that the tokenizer of `field` gives for `text`,
+    /// as the index gets them.
+    fn tokens(index: &Index, field: Field, text: &str) -> tantivy::Result<Vec<String>> {
+        let mut tokenizer = index.tokenizer_for_field(field)?;
+        let mut token_stream = tokenizer.token_stream(text);
+        let mut tokens = Vec::new();
+        while token_stream.advance() {
+            tokens.push(token_stream.token().text.clone());
+        }
+        Ok(tokens)
+    }
+
+    /// The pairs of a text, each once.
     struct Pairs {
-        /// `<word>><head word>`, such as `頭痛>治す`.
+        /// The pairs A, from the field `pairs_a`.
         a: BTreeSet<String>,
-        /// `<word>/<particle>><head word>`, such as `頭痛/を>治す`.
+        /// The pairs B, from the field `pairs_b`.
         b: BTreeSet<String>,
-        /// Each bunsetsu and the one it depends on, as `頭痛を→治す`, for the output.
-        arcs: Vec<String>,
     }
 
     impl Pairs {
-        /// The pairs A and B, as the terms of the field `pairs`.
-        fn terms(&self) -> impl Iterator<Item = &String> {
-            self.a.iter().chain(self.b.iter())
-        }
-    }
-
-    /// The base form of `token`, as `JapaneseBaseFormTokenFilter` makes it for
-    /// the field text: the column `base_form` (IPADIC), replaced by the column
-    /// `orthographic_base_form` (UniDic) when the token has it, and the surface
-    /// for an unknown word or a word with neither. The words of the pairs are
-    /// then those of the field text.
-    fn base_form(token: &mut Token<'_>) -> String {
-        let mut form = token.surface.to_string();
-        if token.word_id.is_unknown() {
-            return form;
-        }
-        for column in ["base_form", "orthographic_base_form"] {
-            if let Some(value) = token.get(column)
-                && value != "*"
-            {
-                form = value.to_string();
-            }
-        }
-        form
-    }
-
-    /// Makes the dependency pairs of `text` with `analyzer`, a tokenizer that
-    /// has the token filter `japanese_dependency`.
-    ///
-    /// The tokens are grouped into bunsetsu by `Token::dependency()`. The word of
-    /// a bunsetsu is the [`base_form`] of its head word, and its particle the
-    /// surface of its function word when that is a particle (助詞). Each
-    /// bunsetsu that depends on another gives a pair A of its word and the word
-    /// of its head, and a pair B with its particle too, when it has one.
-    fn pairs(analyzer: &Tokenizer, text: &str) -> Result<Pairs, Box<dyn Error>> {
-        let mut tokens = analyzer.tokenize(text)?;
-        let mut bunsetsu: BTreeMap<(u32, u32), Bunsetsu> = BTreeMap::new();
-        for token in tokens.iter_mut() {
-            let dependency = token
-                .dependency()
-                .ok_or("japanese_dependency did not analyze the text")?
-                .clone();
-            let surface = token.surface.to_string();
-            let part_of_speech = token.get("part_of_speech").unwrap_or_default().to_string();
-            let base_form = base_form(token);
-            let entry = bunsetsu
-                .entry((dependency.sentence, dependency.bunsetsu))
-                .or_insert_with(|| Bunsetsu {
-                    text: String::new(),
-                    head: dependency.head,
-                    word: None,
-                    particle: None,
-                });
-            entry.text.push_str(&surface);
-            match dependency.role {
-                BunsetsuRole::Head | BunsetsuRole::HeadAndFunction => entry.word = Some(base_form),
-                BunsetsuRole::Function if part_of_speech == "助詞" => {
-                    entry.particle = Some(surface)
-                }
-                _ => {}
-            }
-        }
-
-        let mut pairs = Pairs {
-            a: BTreeSet::new(),
-            b: BTreeSet::new(),
-            arcs: Vec::new(),
-        };
-        for (&(sentence, _), dependent) in &bunsetsu {
-            let head = dependent
-                .head
-                .and_then(|number| bunsetsu.get(&(sentence, number)));
-            pairs.arcs.push(format!(
-                "{}→{}",
-                dependent.text,
-                head.map_or("(root)", |head| head.text.as_str())
-            ));
-            if let (Some(head), Some(word)) = (head, &dependent.word)
-                && let Some(head_word) = &head.word
-            {
-                pairs.a.insert(format!("{word}>{head_word}"));
-                if let Some(particle) = &dependent.particle {
-                    pairs.b.insert(format!("{word}/{particle}>{head_word}"));
-                }
-            }
-        }
-        Ok(pairs)
-    }
-
-    /// Adds 。 to a query that does not end with it.
-    ///
-    /// The chunker of Lindera 7.1.0 joins a noun at the end of a text to the
-    /// bunsetsu before it (lindera/lindera#1499): 犬が人を噛んだ事件 has the
-    /// bunsetsu 噛んだ事件 and no pair with 噛む, while 犬が人を噛んだ事件。 has
-    /// 噛んだ and 事件。. Queries often end with a noun.
-    fn end_sentence(query: &str) -> String {
-        if query.ends_with('。') {
-            query.to_string()
-        } else {
-            format!("{query}。")
+        /// The pairs of `text`, from the tokenizers of the fields `pairs_a` and
+        /// `pairs_b`.
+        fn of(index: &Index, pairs_a: Field, pairs_b: Field, text: &str) -> tantivy::Result<Self> {
+            Ok(Self {
+                a: tokens(index, pairs_a, text)?.into_iter().collect(),
+                b: tokens(index, pairs_b, text)?.into_iter().collect(),
+            })
         }
     }
 
@@ -319,21 +267,16 @@ mod example {
                 dictionary.name
             )
         };
-        let uri = format!("embedded://{}", dictionary.name);
 
-        // The tokenizer of Lindera that analyzes the dependencies, with the model
-        // for the dictionary that the feature embed-dependency-<name> embeds.
-        let mut analyzer = Tokenizer::new(Segmenter::new(
-            Mode::Normal,
-            load_dictionary(&uri).map_err(with_features)?,
-            None,
-        ));
-        analyzer.append_token_filter(BoxTokenFilter::from(
-            JapaneseDependencyTokenFilter::from_embedded(dictionary.name).map_err(with_features)?,
-        ));
-
-        // The field text has the content words in their base forms; the field
-        // pairs has the pairs, which the whitespace tokenizer keeps whole.
+        // The field text has the content words in their base forms; the fields
+        // pairs_a and pairs_b have the pairs A and B of the same text.
+        let pairs_options = |tokenizer: &str| {
+            TextOptions::default().set_indexing_options(
+                TextFieldIndexing::default()
+                    .set_tokenizer(tokenizer)
+                    .set_index_option(IndexRecordOption::Basic),
+            )
+        };
         let mut schema_builder = Schema::builder();
         let id = schema_builder.add_text_field("id", STRING | STORED);
         let text = schema_builder.add_text_field(
@@ -346,26 +289,26 @@ mod example {
                 )
                 .set_stored(),
         );
-        let pairs_field = schema_builder.add_text_field(
-            "pairs",
-            TextOptions::default()
-                .set_indexing_options(
-                    TextFieldIndexing::default()
-                        .set_tokenizer("whitespace")
-                        .set_index_option(IndexRecordOption::Basic),
-                )
-                .set_stored(),
-        );
+        let pairs_a = schema_builder.add_text_field("pairs_a", pairs_options("pairs_a"));
+        let pairs_b = schema_builder.add_text_field("pairs_b", pairs_options("pairs_b"));
         let index = Index::create_in_ram(schema_builder.build());
 
         let mut tokenizer = LinderaTokenizer::from_segmenter(Segmenter::new(
             Mode::Normal,
-            load_dictionary(&uri).map_err(with_features)?,
+            load_dictionary(&format!("embedded://{}", dictionary.name)).map_err(with_features)?,
             None,
         ));
         tokenizer.append_token_filter(BoxTokenFilter::from(JapaneseBaseFormTokenFilter::new()));
         tokenizer.append_token_filter(BoxTokenFilter::from(ContentWords(dictionary.content_words)));
         index.tokenizers().register("lang_ja", tokenizer);
+        index.tokenizers().register(
+            "pairs_a",
+            pair_tokenizer(dictionary.name, PairForm::Word).map_err(with_features)?,
+        );
+        index.tokenizers().register(
+            "pairs_b",
+            pair_tokenizer(dictionary.name, PairForm::WordParticle).map_err(with_features)?,
+        );
 
         println!("## Documents");
         let mut document_pairs = BTreeMap::new();
@@ -375,15 +318,15 @@ mod example {
         // run: A3 and A4 have the same score in Q1 with UniDic.
         let mut index_writer = index.writer_with_num_threads(1, 50_000_000)?;
         for (name, body) in DOCUMENTS {
-            let pairs = pairs(&analyzer, body)?;
+            let pairs = Pairs::of(&index, pairs_a, pairs_b, body)?;
             println!("{name} {body}");
-            println!("   bunsetsu: {}", pairs.arcs.join("  "));
             println!("   A: {}", joined(&pairs.a));
             println!("   B: {}", joined(&pairs.b));
             index_writer.add_document(doc!(
                 id => name,
                 text => body,
-                pairs_field => joined(pairs.terms()),
+                pairs_a => body,
+                pairs_b => body,
             ))?;
             document_pairs.insert(name, pairs);
         }
@@ -391,20 +334,13 @@ mod example {
 
         let reader = index.reader()?;
         let searcher = reader.searcher();
-        let mut query_tokenizer = index.tokenizer_for_field(text)?;
 
         println!();
         println!("## Queries");
-        for (name, typed) in QUERIES {
-            let query_text = end_sentence(typed);
-            let pairs = pairs(&analyzer, &query_text)?;
-            let mut words = Vec::new();
-            let mut token_stream = query_tokenizer.token_stream(&query_text);
-            while token_stream.advance() {
-                words.push(token_stream.token().text.clone());
-            }
+        for (name, query_text) in QUERIES {
+            let words = tokens(&index, text, query_text)?;
+            let pairs = Pairs::of(&index, pairs_a, pairs_b, query_text)?;
             println!("{name} {query_text}");
-            println!("   bunsetsu: {}", pairs.arcs.join("  "));
             println!("   words: {}", words.join(" "));
             println!("   A: {}", joined(&pairs.a));
             println!("   B: {}", joined(&pairs.b));
@@ -430,13 +366,15 @@ mod example {
             // the documents and add none.
             let mut clauses: Vec<(Occur, Box<dyn Query>)> =
                 vec![(Occur::Must, Box::new(by_words.clone()))];
-            for (terms, weight) in [(&pairs.a, WEIGHT_A), (&pairs.b, WEIGHT_B)] {
+            for (terms, field, weight) in
+                [(&pairs.a, pairs_a, WEIGHT_A), (&pairs.b, pairs_b, WEIGHT_B)]
+            {
                 for term in terms {
                     clauses.push((
                         Occur::Should,
                         Box::new(ConstScoreQuery::new(
                             Box::new(TermQuery::new(
-                                Term::from_field_text(pairs_field, term),
+                                Term::from_field_text(field, term),
                                 IndexRecordOption::Basic,
                             )),
                             weight,
@@ -457,8 +395,10 @@ mod example {
                     .map(|document| {
                         joined(
                             pairs
-                                .terms()
-                                .filter(|term| document.terms().any(|other| other == *term)),
+                                .a
+                                .iter()
+                                .filter(|term| document.a.contains(*term))
+                                .chain(pairs.b.iter().filter(|term| document.b.contains(*term))),
                         )
                     })
                     .unwrap_or_default();

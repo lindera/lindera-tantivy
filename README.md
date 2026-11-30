@@ -11,8 +11,8 @@ The following example enables IPADIC.
 
 ```toml
 [dependencies]
-lindera = "7.1.0"
-lindera-tantivy = { version = "7.1.0", features = ["embed-ipadic"] }
+lindera = "7.2.0"
+lindera-tantivy = { version = "7.2.0", features = ["embed-ipadic"] }
 ```
 
 ### Features
@@ -20,7 +20,7 @@ lindera-tantivy = { version = "7.1.0", features = ["embed-ipadic"] }
 Each feature turns on the feature of the same name of Lindera.
 
 - Dictionaries to embed: `embed-ipadic`, `embed-ipadic-neologd`, `embed-unidic`, `embed-unidic-cwj`, `embed-unidic-csj`, `embed-sudachidict`, `embed-jumandic`, `embed-ko-dic`, `embed-cc-cedict` and `embed-jieba`. One binary cannot embed all of them.
-- The token filter `japanese_dependency`: `dependency`, with the model given as a file, and `embed-dependency-ipadic`, `embed-dependency-unidic`, `embed-dependency-unidic-cwj` and `embed-dependency-unidic-csj`, with the model embedded. The result of the analysis is not indexed; [Search with dependency pairs](#search-with-dependency-pairs) shows how to index pairs of words made from it.
+- The token filter `japanese_dependency`: `dependency`, with the model given as a file, and `embed-dependency-ipadic`, `embed-dependency-unidic`, `embed-dependency-unidic-cwj` and `embed-dependency-unidic-csj`, with the model embedded. The filter alone puts nothing of its result in an index; after it, the token filter `japanese_dependency_pair` of Lindera gives pairs of words to index ([Search with dependency pairs](#search-with-dependency-pairs)).
 
 The `Features` section of the [API reference](https://docs.rs/lindera-tantivy) has the sizes of the dictionaries and what the token filter does in an index.
 
@@ -273,12 +273,31 @@ fn main() -> tantivy::Result<()> {
 
 ### Search with dependency pairs
 
-[`examples/dependency_pairs.rs`](examples/dependency_pairs.rs) uses the token filter `japanese_dependency` in search. A Tantivy token holds only the text, the offsets and the position, so the dependencies cannot reach an index through `LinderaTokenizer`. The example calls Lindera itself to make pairs of words from the dependencies, and indexes them in a field of their own. It runs with IPADIC, and with UniDic when its first argument is `unidic` ([With UniDic](#with-unidic)):
+[`examples/dependency_pairs.rs`](examples/dependency_pairs.rs) uses the token filter `japanese_dependency` in search. A Tantivy token holds only the text, the offsets and the position, so the dependencies themselves cannot reach an index. The token filter `japanese_dependency_pair` of Lindera (from 7.2.0 on) makes terms of them: after `japanese_dependency`, it replaces the tokens of a text with one token for each bunsetsu that depends on another, a pair of its word and the word of the bunsetsu it depends on. The word of a bunsetsu is the base form of its head word. `LinderaTokenizer` with the two filters is the tokenizer of a field of pairs, and a document has its text as it is in each field. The example has three fields, and runs with IPADIC, and with UniDic when its first argument is `unidic` ([With UniDic](#with-unidic)):
 
 - `text`: the text, with `LinderaTokenizer` and the dictionary of the run, in base forms, and with the nouns, the verbs and the adjectives only.
-- `pairs`: the pairs of the text, with the `whitespace` tokenizer of Tantivy. Each bunsetsu that depends on another gives A, `<word>><head word>`, and B, `<word>/<particle>><head word>`, from the base form of the head word of each bunsetsu and the particle of the first one: 頭痛を治す gives `頭痛>治す` and `頭痛/を>治す`.
+- `pairs_a`: the pairs A, `<word>><head word>`, of `japanese_dependency_pair` with `form: word`: 頭痛を治す gives `頭痛>治す`.
+- `pairs_b`: the pairs B, `<word>/<particle>><head word>`, of `form: word_particle`, with the particle of the bunsetsu that depends: 頭痛を治す gives `頭痛/を>治す`. A bunsetsu without a particle gives no pair B.
 
-A query finds the documents by its words, with BM25 on `text`, and adds 1.0 to the score of a document for each pair A of the query that the document has, and 2.0 for each pair B. The pairs reorder the documents that have the words, and add no document. The example adds 。 to a query that does not end with one: Lindera 7.1.0 joins a noun at the end of a text to the bunsetsu before it ([lindera/lindera#1499](https://github.com/lindera/lindera/issues/1499)), so 犬が人を噛んだ事件 has the bunsetsu 噛んだ事件 and no pair with 噛む.
+A query finds the documents by its words, with BM25 on `text`, and adds 1.0 to the score of a document for each pair A of the query that the document has, and 2.0 for each pair B. The pairs reorder the documents that have the words, and add no document. The pairs of a query are the tokens that `Index::tokenizer_for_field` gives for it, each taken once, since a text that has a pair twice gives it twice, and each pair is a `TermQuery`. `QueryParser` does not fit a field of pairs: it makes a phrase of a text that gives two pairs or more, which a field without positions refuses.
+
+A Lindera configuration file makes the tokenizer of a field of pairs too, with `LinderaTokenizer::from_file`. This one is `tests/fixtures/japanese_dependency_pair.yml` without its comments, which a test loads:
+
+```yaml
+segmenter:
+  mode: "normal"
+  dictionary: "embedded://ipadic"
+
+token_filters:
+  - kind: "japanese_dependency"
+    args:
+      model: "embedded://ipadic"
+  - kind: "japanese_dependency_pair"
+    args:
+      form: "word_particle"
+```
+
+`japanese_dependency_pair` reads what `japanese_dependency` wrote on the tokens. Without `japanese_dependency` before it, the filter returns an error for a text that has a token, and `LinderaTokenizer` panics on it, since a Tantivy tokenizer cannot return an error. In an index, `add_document` returns `Ok`, the thread that indexes the document panics, and `commit` returns only "An error occurred in a thread": the message of the filter is in the output of the panic only.
 
 ```shell
 cargo run --example dependency_pairs --features embed-ipadic,embed-dependency-ipadic
@@ -287,53 +306,41 @@ cargo run --example dependency_pairs --features embed-ipadic,embed-dependency-ip
 ```text
 ## Documents
 A1 散歩中の犬が通行人を噛んだ。
-   bunsetsu: 散歩中の→犬が  犬が→噛んだ。  通行人を→噛んだ。  噛んだ。→(root)
    A: 中>犬 犬>噛む 通行人>噛む
    B: 中/の>犬 犬/が>噛む 通行人/を>噛む
 A2 男が警察犬を噛んで逮捕された。
-   bunsetsu: 男が→噛んで  警察犬を→噛んで  噛んで→逮捕された。  逮捕された。→(root)
    A: 噛む>逮捕 犬>噛む 男>噛む
    B: 噛む/で>逮捕 犬/を>噛む 男/が>噛む
 A3 人が犬を噛むとニュースになる。
-   bunsetsu: 人が→噛むと  犬を→噛むと  噛むと→なる。  ニュースに→なる。  なる。→(root)
    A: ニュース>なる 人>噛む 噛む>なる 犬>噛む
    B: ニュース/に>なる 人/が>噛む 噛む/と>なる 犬/を>噛む
 A4 犬に噛まれた人が病院に運ばれた。
-   bunsetsu: 犬に→噛まれた  噛まれた→人が  人が→運ばれた。  病院に→運ばれた。  運ばれた。→(root)
    A: 人>運ぶ 噛む>人 犬>噛む 病院>運ぶ
    B: 人/が>運ぶ 犬/に>噛む 病院/に>運ぶ
 B1 安いホテルが駅の近くに多い。
-   bunsetsu: 安い→ホテルが  ホテルが→多い。  駅の→近くに  近くに→多い。  多い。→(root)
    A: ホテル>多い 安い>ホテル 近く>多い 駅>近く
    B: ホテル/が>多い 近く/に>多い 駅/の>近く
 B2 駅の近くの安い居酒屋とホテルを紹介する。
-   bunsetsu: 駅の→近くの  近くの→居酒屋と  安い→居酒屋と  居酒屋と→紹介する。  ホテルを→紹介する。  紹介する。→(root)
    A: ホテル>紹介 安い>居酒屋 居酒屋>紹介 近く>居酒屋 駅>近く
    B: ホテル/を>紹介 居酒屋/と>紹介 近く/の>居酒屋 駅/の>近く
 B3 ホテルは高いが、朝食は安い。
-   bunsetsu: ホテルは→高いが、  高いが、→安い。  朝食は→安い。  安い。→(root)
    A: ホテル>高い 朝食>安い 高い>安い
    B: ホテル/は>高い 朝食/は>安い 高い/が>安い
 C1 この薬は頭痛を治す効果がある。
-   bunsetsu: この→薬は  薬は→ある。  頭痛を→治す  治す→効果が  効果が→ある。  ある。→(root)
    A: この>薬 効果>ある 治す>効果 薬>ある 頭痛>治す
    B: 効果/が>ある 薬/は>ある 頭痛/を>治す
 C2 頭痛を素早く治す市販薬の選び方を解説する。
-   bunsetsu: 頭痛を→治す  素早く→治す  治す→市販薬の  市販薬の→選び方を  選び方を→解説する。  解説する。→(root)
    A: 治す>薬 素早い>治す 薬>選び方 選び方>解説 頭痛>治す
    B: 薬/の>選び方 選び方/を>解説 頭痛/を>治す
 C3 この薬を飲むと頭痛になることがある。
-   bunsetsu: この→薬を  薬を→飲むと  飲むと→なることがある。  頭痛に→なることがある。  なることがある。→(root)
    A: この>薬 薬>飲む 頭痛>なる 飲む>なる
    B: 薬/を>飲む 頭痛/に>なる 飲む/と>なる
 C4 頭痛は治さずに放置した。薬は嫌いだ。
-   bunsetsu: 頭痛は→治さずに  治さずに→放置した。  放置した。→(root)  薬は→嫌いだ。  嫌いだ。→(root)
    A: 治す>放置 薬>嫌い 頭痛>治す
    B: 治す/に>放置 薬/は>嫌い 頭痛/は>治す
 
 ## Queries
-Q1 犬が人を噛んだ事件。
-   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件。  事件。→(root)
+Q1 犬が人を噛んだ事件
    words: 犬 人 噛む 事件
    A: 人>噛む 噛む>事件 犬>噛む
    B: 人/を>噛む 犬/が>噛む
@@ -342,8 +349,7 @@ Q1 犬が人を噛んだ事件。
    2. A4  3.28    2. A1  5.09  犬>噛む 犬/が>噛む
    3. A1  2.09    3. A4  4.28  犬>噛む
    4. A2  1.82    4. A2  2.82  犬>噛む
-Q2 駅に近い安いホテル。
-   bunsetsu: 駅に→近い  近い→ホテル。  安い→ホテル。  ホテル。→(root)
+Q2 駅に近い安いホテル
    words: 駅 近い 安い ホテル
    A: 安い>ホテル 近い>ホテル 駅>近い
    B: 駅/に>近い
@@ -351,8 +357,7 @@ Q2 駅に近い安いホテル。
    1. B1  4.30    1. B1  5.30  安い>ホテル
    2. B2  3.75    2. B2  3.75
    3. B3  2.84    3. B3  2.84
-Q3 頭痛を治す薬。
-   bunsetsu: 頭痛を→治す  治す→薬。  薬。→(root)
+Q3 頭痛を治す薬
    words: 頭痛 治す 薬
    A: 治す>薬 頭痛>治す
    B: 頭痛/を>治す
@@ -377,7 +382,7 @@ The limits, as the output shows them:
 - Coordination is not either: in 安い居酒屋とホテル, 安い depends on 居酒屋 only (B2).
 - A relation of two steps is not a pair: 駅の近くに多い gives `駅>近く` and `近く>多い` (B1), and no pair of 駅 and 多い.
 - Paraphrases do not match: 通行人 in A1 is not 人 in Q1.
-- The analysis is not always right: from plain text, the model for IPADIC gives the right head for 84% to 86% of the bunsetsu (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.1.0/docs/src/lindera-dependency/parsing.md#accuracy)).
+- The analysis is not always right: from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of the bunsetsu (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 #### With UniDic
 
@@ -385,7 +390,7 @@ The limits, as the output shows them:
 cargo run --example dependency_pairs --features embed-unidic,embed-dependency-unidic -- unidic
 ```
 
-The code is the same with both dictionaries, but for the parts of speech of the content words. The base form of UniDic is in the column `orthographic_base_form`, which the example reads as `JapaneseBaseFormTokenFilter` does for the field `text`. UniDic gives a first level of their own to some words that IPADIC tags under the nouns, the verbs and the adjectives, and the field `text` keeps them too: 代名詞 (名詞,代名詞 in IPADIC), 形状詞 (名詞,形容動詞語幹) and 接尾辞 (名詞,接尾, 形容詞,接尾 and 動詞,接尾), such as 薬 in 市販薬.
+The code is the same with both dictionaries, but for the parts of speech of the content words. The base form of UniDic is in the column `orthographic_base_form`, which `japanese_dependency_pair` reads as `JapaneseBaseFormTokenFilter` does for the field `text`. UniDic gives a first level of their own to some words that IPADIC tags under the nouns, the verbs and the adjectives, and the field `text` keeps them too: 代名詞 (名詞,代名詞 in IPADIC), 形状詞 (名詞,形容動詞語幹) and 接尾辞 (名詞,接尾, 形容詞,接尾 and 動詞,接尾), such as 薬 in 市販薬.
 
 The pairs of the documents are those of IPADIC but in two documents. UniDic cuts 通行人 into 通行 and 人, and 選び方 into 選び and 方, and the head word of each is its last part, a suffix (接尾辞):
 
@@ -396,8 +401,7 @@ The part of the output on the queries:
 
 ```text
 ## Queries
-Q1 犬が人を噛んだ事件。
-   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件。  事件。→(root)
+Q1 犬が人を噛んだ事件
    words: 犬 人 噛む 事件
    A: 人>噛む 噛む>事件 犬>噛む
    B: 人/を>噛む 犬/が>噛む
@@ -406,8 +410,7 @@ Q1 犬が人を噛んだ事件。
    2. A4  3.39    2. A3  5.39  人>噛む 犬>噛む
    3. A1  3.15    3. A4  4.39  犬>噛む
    4. A2  1.94    4. A2  2.94  犬>噛む
-Q2 駅に近い安いホテル。
-   bunsetsu: 駅に→近い  近い→安い  安い→ホテル。  ホテル。→(root)
+Q2 駅に近い安いホテル
    words: 駅 近い 安い ホテル
    A: 安い>ホテル 近い>安い 駅>近い
    B: 駅/に>近い
@@ -415,8 +418,7 @@ Q2 駅に近い安いホテル。
    1. B1  4.28    1. B1  5.28  安い>ホテル
    2. B2  3.72    2. B2  3.72
    3. B3  2.83    3. B3  2.83
-Q3 頭痛を治す薬。
-   bunsetsu: 頭痛を→治す  治す→薬。  薬。→(root)
+Q3 頭痛を治す薬
    words: 頭痛 治す 薬
    A: 治す>薬 頭痛>治す
    B: 頭痛/を>治す
@@ -432,9 +434,9 @@ How it differs from IPADIC:
 - In Q1, A1, where a dog bites a passer-by, is first with four of the pairs of the query, as 人 is the head word of 通行人. With IPADIC, A3, where a man bites a dog, stays first.
 - By the words, A3 and A4 have the same score in Q1, and are in the order they were added to the index. The example writes the index on one thread, so that this order does not change from run to run.
 - In Q2, 近い depends on 安い rather than on ホテル, so the query has `近い>安い` in place of `近い>ホテル`. B1 still gets `安い>ホテル` only.
-- Q3 has the same order as with IPADIC. Without 。, UniDic also joins the noun at the end to the bunsetsu before it: 頭痛を治す薬 has the bunsetsu 治す薬 and the pairs `頭痛>薬` and `頭痛/を>薬`, which no document has.
+- Q3 has the same order as with IPADIC.
 
-From the morphemes, the model for `unidic` gives the right head for 84.88% to 85.93% of the bunsetsu, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.1.0/docs/src/lindera-dependency/parsing.md#with-unidic)). UniDic CWJ and UniDic CSJ have the columns of UniDic, so the same code should run with them, but the example does not take them and they were not tried: their archives are 744 MB and 758 MB.
+From the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of the bunsetsu, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#with-unidic)). UniDic CWJ and UniDic CSJ have the columns of UniDic, so the same code should run with them, but the example does not take them and they were not tried: their archives are 744 MB and 758 MB.
 
 ## API reference
 
