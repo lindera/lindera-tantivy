@@ -11,8 +11,8 @@ The following example enables IPADIC.
 
 ```toml
 [dependencies]
-lindera = "7.2.0"
-lindera-tantivy = { version = "7.2.0", features = ["embed-ipadic"] }
+lindera = "7.3.0"
+lindera-tantivy = { version = "7.3.0", features = ["embed-ipadic"] }
 ```
 
 ### Features
@@ -502,9 +502,9 @@ The limits, as the output shows them:
 - The passive gives other pairs: A5 人が犬に噛まれた, the event of Q1, has `犬/に>噛む` and `人/が>噛む`, so OR, a pair B drops it, and OR + pairs gives it the pairs A alone, as to A3.
 - The pairs A do not tell negation apart: C4 頭痛は治さずに has `頭痛>治す`, which OR + pairs adds to its score.
 - A pair does not need the other words of the query: A7 猫が人を噛んだ, without 犬, passes A6, which has every word, with OR + pairs.
-- How far a pair moves a document depends on how high the words score, and that depends on the engine and on the documents. The weights here are those measured with Tantivy on JQaRA. lindera-sqlite adds 1.0 for a pair A and 2.0 for a pair B, with which FTS5, whose scores of the words are lower, puts A7, without 犬, above A3.
+- How far a pair moves a document depends on how high the words score, and that depends on the engine and on the documents. The weights here are those measured with Tantivy on JQaRA. lindera-sqlite adds 1 for a pair A and 0.05 for a pair B, the weights that it measured with FTS5 on JQaRA, with which A7, without 犬, stays below A6.
 - Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR, and OR + pairs without a pair, find them.
-- The analysis is not always right: from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of the bunsetsu (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
+- The analysis is not always right: from the morphemes, the model for IPADIC gives the right head for 84.72% to 86.11% of the bunsetsu (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 #### Measuring the weights
 
@@ -555,7 +555,7 @@ With these documents, the words of the queries and the pairs are those of IPADIC
       8.  1.28  A8 犬が吠えた。
 ```
 
-From the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of the bunsetsu, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#with-unidic)). UniDic CWJ and UniDic CSJ have the columns of UniDic, so the same code should run with them, but the example does not take them and they were not tried: their archives are 744 MB and 758 MB.
+From the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of the bunsetsu, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#with-unidic)). UniDic CWJ and UniDic CSJ have the columns of UniDic, so the same code should run with them, but the example does not take them and they were not tried: their archives are 744 MB and 758 MB.
 
 ## API reference
 
