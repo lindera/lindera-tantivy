@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wikinews search</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #f7f6f2;
+    --surface: #ffffff;
+    --ink: #1d1f23;
+    --muted: #666b73;
+    --line: #dddad2;
+    --accent: #1f5fbf;
+    --mark: #ffe58a;
+    --mark-ink: #1d1f23;
+    --keyword: #9a5b00;
+    --vector: #1b7a52;
+    --pairs: #8a3ea8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #14161a;
+      --surface: #1c1f25;
+      --ink: #e8e9ec;
+      --muted: #9aa0a9;
+      --line: #30343c;
+      --accent: #8ab4f8;
+      --mark: #6b5a12;
+      --mark-ink: #fff6cf;
+      --keyword: #e0a84a;
+      --vector: #62c79a;
+      --pairs: #c792e0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 16px/1.7 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  }
+  main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+  h1 { margin: 0; font-size: 1.6rem; line-height: 1.3; letter-spacing: -0.01em; }
+  .lead { margin: 0.35rem 0 1.5rem; color: var(--muted); font-size: 0.9rem; }
+  form { display: grid; gap: 0.75rem; }
+  .query { display: flex; gap: 0.5rem; }
+  input[type="search"] {
+    flex: 1;
+    min-width: 0;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+  }
+  button {
+    padding: 0.65rem 1.2rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--accent);
+    color: var(--ground);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  input[type="search"]:focus-visible, button:focus-visible, .modes input:focus-visible + span, .examples button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  fieldset { margin: 0; padding: 0; border: 0; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); overflow: hidden; }
+  .modes label { cursor: pointer; }
+  .modes input { position: absolute; opacity: 0; }
+  .modes span { display: block; padding: 0.3rem 0.95rem; font-size: 0.9rem; color: var(--muted); }
+  .modes input:checked + span { background: var(--accent); color: var(--ground); font-weight: 600; }
+  .options { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: center; }
+  /* The switch: the checkbox itself is hidden, and the track with its knob is drawn from its
+     state, with the selectors :checked and :disabled. */
+  .switch { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; }
+  .switch .track { position: relative; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: var(--line); transition: background 0.15s; }
+  .switch .track::after {
+    content: "";
+    position: absolute;
+    top: 0.175rem;
+    left: 0.175rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--surface);
+    transition: transform 0.15s;
+  }
+  .switch input:checked + .track { background: var(--pairs); }
+  .switch input:checked + .track::after { transform: translateX(1.05rem); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .switch .state { min-width: 2rem; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .switch.disabled { opacity: 0.45; cursor: not-allowed; }
+  .examples { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
+  .examples button {
+    padding: 0.15rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 400;
+  }
+  #status { min-height: 1.6rem; margin: 1.5rem 0 0.5rem; color: var(--muted); font-size: 0.85rem; }
+  #status.error { color: #c0392b; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+  li { padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--surface); }
+  li h2 { margin: 0; font-size: 1.05rem; line-height: 1.45; }
+  li h2 a { color: var(--accent); text-decoration: none; }
+  li h2 a:hover { text-decoration: underline; }
+  .about { margin: 0.15rem 0 0.4rem; color: var(--muted); font-size: 0.8rem; }
+  .snippet { margin: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+  mark { padding: 0 0.1em; border-radius: 0.2em; background: var(--mark); color: var(--mark-ink); }
+  .places { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+  .places span { padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; }
+  .places .keyword { color: var(--keyword); }
+  .places .vector { color: var(--vector); }
+  .places .pair { color: var(--pairs); }
+  .places .score, .places .none { color: var(--muted); }
+  .places .none { border-style: dashed; }
+  footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; }
+  footer p { margin: 0.2rem 0; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wikinews search</h1>
+  <p class="lead">The articles of the Japanese Wikinews on Tantivy: keywords with lindera-tantivy, vectors compared with every article, and the hybrid of the two.</p>
+
+  <form id="form" role="search">
+    <div class="query">
+      <input type="search" id="q" name="q" lang="ja" maxlength="500" autocomplete="off" aria-label="Query" placeholder="電車が車と衝突した" autofocus>
+      <button type="submit">Search</button>
+    </div>
+    <div class="options">
+      <fieldset>
+        <legend>The way to search</legend>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="hybrid" checked><span>Hybrid</span></label>
+          <label><input type="radio" name="mode" value="keyword"><span>Keywords</span></label>
+          <label><input type="radio" name="mode" value="vector"><span>Vectors</span></label>
+        </div>
+      </fieldset>
+      <!-- The switch of the dependencies: a checkbox, drawn as a switch by the styles above.
+           role="switch" tells a screen reader that it is one. -->
+      <label class="switch" id="dependency-label" title="With the dependencies on, the keywords raise an article that has the words of the query in the same relation as the query">
+        <span lang="ja">係り受け</span>
+        <input type="checkbox" role="switch" id="dependency" name="dependency" checked>
+        <span class="track" aria-hidden="true"></span>
+        <span class="state" id="dependency-state" aria-hidden="true">ON</span>
+      </label>
+    </div>
+    <div class="examples" id="examples" lang="ja">Try:</div>
+  </form>
+
+  <p id="status" role="status"></p>
+  <ol id="results" lang="ja"></ol>
+
+  <footer>
+    <p id="info"></p>
+    <p>The articles are those of <a href="https://ja.wikinews.org/">Wikinews</a>, under the <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a> license. Each title links to its article.</p>
+  </footer>
+</main>
+
+<script>
+// The page is one file without a framework or a build step: the script below asks the server
+// for results with fetch(), and draws them with the DOM API of the browser.
+//
+//   1. A search starts when the form is submitted, a way to search is chosen, or an example
+//      is clicked: all three call run().
+//   2. run() sends GET /api/search?q=...&mode=...&limit=... and waits for the JSON.
+//   3. item() makes one <li> for each result, and the list is put into the page.
+//
+// "use strict" makes the browser refuse some mistakes that it would otherwise let pass, such
+// as assigning to a variable that was never declared.
+"use strict";
+
+// Queries to try: the first two have the words of the articles, the last two say it in others.
+// The keywords find an article by the words it has; the vectors find it by what it means. So
+// the last two show what the vectors add, and the first two what the keywords are good at.
+// The two in the middle are sentences, whose words depend on each other: try them with the
+// switch 係り受け on and off, and see which articles have the pairs of the query.
+const EXAMPLES = ["地震 津波", "プロ野球 日本シリーズ", "首相が辞任を表明した", "電車が車と衝突した", "宇宙へ人を運ぶ乗り物の打ち上げ", "お金の価値が下がって物の値段が上がる"];
+
+const form = document.getElementById("form");
+const input = document.getElementById("q");
+const status = document.getElementById("status");
+const list = document.getElementById("results");
+
+// An element with a class and a text.
+//
+// The texts of the articles come from outside, and go into the page through textContent alone.
+// textContent puts a string into the page as text: a tag such as "<b>" in a title is shown as
+// those three characters. innerHTML would read the string as HTML and run what it says, which is how
+// a page gets cross-site scripting (XSS). Never build HTML out of strings you did not write.
+function element(name, className, text) {
+  const node = document.createElement(name);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// The way to search that is chosen: FormData reads the values of the form, and for a group of
+// radio buttons gives the value of the checked one.
+function mode() {
+  return new FormData(form).get("mode");
+}
+
+// The switch of the dependencies. With it on, the keywords count the dependency pairs of the
+// query: 首相が辞任を表明した has the pairs 首相>表明 and 辞任>表明, and an article where 首相
+// and 辞任 depend on 表明 in the same way comes above one that has the three words apart.
+const dependency = document.getElementById("dependency");
+
+// Draws the switch as the form stands. The vectors do not use the dependencies, so in that way
+// the switch is disabled, and greyed: a control that would change nothing should say so.
+function showDependency() {
+  const unused = mode() === "vector";
+  dependency.disabled = unused;
+  document.getElementById("dependency-label").classList.toggle("disabled", unused);
+  document.getElementById("dependency-state").textContent = unused ? "–" : dependency.checked ? "ON" : "OFF";
+}
+
+// The place and the score of a result in one ranking, or that the ranking does not have it.
+// With the hybrid, these show where a result comes from: an article with a place in both
+// rankings was found by its words and by its meaning, one with a dash by one of them alone.
+function place(name, label, entry, value) {
+  return entry
+    ? element("span", name, `${label} #${entry.place} (${value(entry)})`)
+    : element("span", "none", `${label} –`);
+}
+
+// The <li> of one result: the title with a link to the article, the date and the categories,
+// the snippet, and the places.
+function item(result, searched) {
+  const node = element("li");
+  const title = element("h2");
+  const link = element("a", "", result.title);
+  link.href = result.url;
+  link.rel = "noopener";
+  title.append(link);
+
+  // The date is the first ten characters of a time such as "2016-05-19T02:16:04Z".
+  // Wikinews puts each article into a category of its date, such as 2016年5月19日, which
+  // would say the date twice, so the categories of that form are left out, and the first
+  // four of the others are shown. filter(Boolean) drops the empty strings.
+  const categories = result.categories.filter((category) => !/^\d+年\d+月\d+日$/.test(category));
+  const about = [result.created.slice(0, 10), ...categories.slice(0, 4)].filter(Boolean);
+
+  // The server sends the snippet as pieces, [text, matched], and not as HTML with <mark> in
+  // it: each piece becomes a <mark> or a text node here, through textContent again.
+  const snippet = element("p", "snippet");
+  for (const [text, matched] of result.snippet) {
+    snippet.append(matched ? element("mark", "", text) : document.createTextNode(text));
+  }
+
+  const places = element("div", "places");
+  if (searched !== "vector") {
+    // With the dependencies on, the score of the keywords is the BM25 of the words plus what
+    // the pairs add, and both parts are shown, then each pair of the query that the article has.
+    places.append(
+      place("keyword", "Keywords", result.keyword, (entry) =>
+        entry.pairs.length
+          ? `BM25 ${entry.words.toFixed(2)} + pairs ${(entry.score - entry.words).toFixed(2)}`
+          : `BM25 ${entry.score.toFixed(2)}`
+      )
+    );
+    for (const pair of result.keyword ? result.keyword.pairs : []) {
+      places.append(element("span", "pair", pair));
+    }
+  }
+  if (searched !== "keyword") {
+    places.append(place("vector", "Vectors", result.vector, (entry) => `distance ${entry.distance.toFixed(3)}`));
+  }
+  if (searched === "hybrid") {
+    places.append(element("span", "score", `RRF ${result.score.toFixed(4)}`));
+  }
+
+  node.append(title, element("p", "about", about.join(" · ")), snippet, places);
+  return node;
+}
+
+// The number of the latest search that was sent. See its use in run().
+let latest = 0;
+
+// Runs the search of the form, and draws the results. `async` lets the function wait for the
+// server with `await` without freezing the page: the browser goes on answering the user.
+async function run() {
+  const query = input.value.trim();
+  const searched = mode();
+  const pairs = dependency.checked ? "on" : "off";
+
+  // The query and the way to search are written into the address of the page, so that the
+  // address can be copied and shared, and a reload runs the same search. replaceState changes
+  // the address without loading the page again. URLSearchParams percent-encodes the values.
+  const url = new URL(location.href);
+  if (!query) {
+    url.search = "";
+    history.replaceState(null, "", url);
+    status.textContent = "";
+    list.replaceChildren();
+    return;
+  }
+  url.search = new URLSearchParams({ q: query, mode: searched, dependency: pairs }).toString();
+  history.replaceState(null, "", url);
+
+  // Answers can come back in another order than the searches were sent: a slow first search
+  // may answer after a fast second one, and would draw old results over the new ones. Each
+  // search takes a number, and an answer whose number is not the latest is dropped.
+  const sent = ++latest;
+  status.className = "";
+  status.textContent = "Searching…";
+  try {
+    const response = await fetch(
+      `/api/search?${new URLSearchParams({ q: query, mode: searched, dependency: pairs, limit: 20 })}`
+    );
+    const body = await response.json();
+    if (sent !== latest) return;
+    // fetch() fails for a network error alone; a status such as 400 is still an answer, and
+    // response.ok tells whether the status is one of success. The server says what was wrong
+    // in `error`.
+    if (!response.ok) throw new Error(body.error || response.statusText);
+    const words = body.terms.length ? ` · words: ${body.terms.join(", ")}` : "";
+    const found = body.pairs.length ? ` · pairs: ${body.pairs.join(", ")}` : "";
+    status.textContent = `${body.results.length} results in ${body.milliseconds} ms${words}${found}`;
+    list.replaceChildren(...body.results.map((result) => item(result, searched)));
+  } catch (error) {
+    if (sent !== latest) return;
+    status.className = "error";
+    status.textContent = `The search failed: ${error.message}`;
+    list.replaceChildren();
+  }
+}
+
+// A form that is submitted makes the browser load a new page by default; preventDefault stops
+// that, and the search runs in this page instead.
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  run();
+});
+// Choosing another way to search, or turning the switch, runs the same query again, to
+// compare. One listener on the form hears the changes of every control inside it, as an event
+// travels up from the control to its ancestors (it bubbles).
+form.addEventListener("change", (event) => {
+  if (event.target.name === "mode" || event.target.name === "dependency") {
+    showDependency();
+    run();
+  }
+});
+
+const examples = document.getElementById("examples");
+for (const example of EXAMPLES) {
+  const button = element("button", "", example);
+  button.type = "button";
+  button.addEventListener("click", () => {
+    input.value = example;
+    run();
+  });
+  examples.append(button);
+}
+
+// A link to this page with a query, a way to search and the state of the switch runs that
+// search.
+const given = new URLSearchParams(location.search);
+if (given.get("mode")) {
+  const radio = form.querySelector(`input[name="mode"][value="${CSS.escape(given.get("mode"))}"]`);
+  if (radio) radio.checked = true;
+}
+if (given.get("dependency") === "off") dependency.checked = false;
+showDependency();
+if (given.get("q")) {
+  input.value = given.get("q");
+  run();
+}
+
+fetch("/api/info")
+  .then((response) => response.json())
+  .then((info) => {
+    document.getElementById("info").textContent =
+      `${info.articles.toLocaleString("en")} articles of the dump of ${info.dump}, embedded with ${info.model}.`;
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
