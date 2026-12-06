@@ -557,6 +557,15 @@ With these documents, the words of the queries and the pairs are those of IPADIC
 
 From the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of the bunsetsu, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#with-unidic)). UniDic CWJ and UniDic CSJ have the columns of UniDic, so the same code should run with them, but the example does not take them and they were not tried: their archives are 744 MB and 758 MB.
 
+## Search Wikinews in a web application
+
+[`examples/wikinews/`](examples/wikinews/README.md) is a small web application: it puts the articles of the Japanese Wikinews into a Tantivy index with `LinderaTokenizer`, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two, with a switch that adds the dependency pairs of the query to the ranking of the keywords. It is a Cargo project of its own that CI does not run, and it downloads the articles, the dictionary and the models that it needs. [lindera-sqlite](https://github.com/lindera/lindera-sqlite/tree/main/examples/wikinews) has the same application on SQLite.
+
+```shell
+cargo run --release --manifest-path examples/wikinews/Cargo.toml --bin index
+cargo run --release --manifest-path examples/wikinews/Cargo.toml --bin server
+```
+
 ## API reference
 
 The API reference is available. Please see following URL:

@@ -1,0 +1,47 @@
+[package]
+name = "lindera-tantivy-wikinews"
+version = "0.1.0"
+edition = "2024"
+description = "A web application that searches the Japanese Wikinews with lindera-tantivy: keywords, vectors, and the hybrid of the two."
+license = "MIT"
+publish = false
+
+# A project of its own, out of the package lindera-tantivy: its dependencies on candle and on an
+# HTTP server do not reach the builds of lindera-tantivy and its tests.
+[workspace]
+
+[features]
+# Builds the dictionary, IPADIC, and the model of the dependency filter for it into the programs.
+# Without it, they are files that the program `index` downloads. The tests use it to run without
+# a download.
+embedded = [
+    "lindera-tantivy/embed-ipadic",
+    "lindera-tantivy/embed-dependency-ipadic",
+]
+
+[dependencies]
+bzip2 = "0.6.1"
+candle-core = "0.11.1"
+candle-nn = "0.11.1"
+candle-transformers = "0.11.1"
+clap = { version = "4.6.10", features = ["derive"] }
+form_urlencoded = "1.2.2"
+lindera = "7.3.0"
+lindera-tantivy = { path = "../..", features = ["dependency"] }
+rayon = "1.12.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tantivy = "0.27.0"
+tiny_http = "0.12.0"
+tokenizers = "0.23.2"
+ureq = "3.6.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev.build-override]
+opt-level = 3
+
+[profile.release.build-override]
+opt-level = 3
