@@ -26,7 +26,7 @@ candle-nn = "0.11.1"
 candle-transformers = "0.11.1"
 clap = { version = "4.6.10", features = ["derive"] }
 form_urlencoded = "1.2.2"
-lindera = "7.4.1"
+lindera = "7.4.2"
 lindera-tantivy = { path = "../..", features = ["dependency"] }
 rayon = "1.12.0"
 serde = { version = "1.0.229", features = ["derive"] }

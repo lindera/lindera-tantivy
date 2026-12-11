@@ -1,6 +1,6 @@
 [package]
 name = "lindera-tantivy"
-version = "7.4.1"
+version = "7.4.2"
 edition = "2024"
 description = "Lindera Tokenizer for Tantivy."
 documentation = "https://docs.rs/lindera-tantivy"
@@ -60,7 +60,7 @@ tantivy-tokenizer-api = "0.7.0"
 tantivy = "0.27.0"
 
 
-lindera = "7.4.1"
+lindera = "7.4.2"
 
 [dev-dependencies]
 criterion = { version = "0.8.2", features = ["html_reports"] }
