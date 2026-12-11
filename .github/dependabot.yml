@@ -21,17 +21,17 @@ updates:
           - patch
 
   # The measurement on JQaRA and the wikinews example: projects of their own,
-  # which are not published and have no Cargo.lock in the repository. Their
-  # requirements are raised to every new version, patch versions included, so
-  # that their updates open PRs too. Minor and patch updates are grouped, and
-  # major updates get individual PRs.
+  # which are not published. As at the root, Cargo.lock is not in the
+  # repository, so an update opens a PR only when the requirement in Cargo.toml
+  # does not allow the new version. (Dependabot takes no versioning-strategy
+  # for cargo but lockfile-only and auto.) Minor and patch updates are grouped,
+  # and major updates get individual PRs.
   - package-ecosystem: cargo
     directories:
       - /eval
       - /examples/wikinews
     schedule:
       interval: weekly
-    versioning-strategy: increase
     groups:
       cargo-unpublished-minor-and-patch:
         applies-to: version-updates
