@@ -1,15 +1,50 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
+# Dependabot configuration for version updates.
 # Please see the documentation for all configuration options:
-# https://help.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
 
 version: 2
 updates:
-  - package-ecosystem: "cargo" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  # The crate lindera-tantivy at the repository root. Cargo.lock is not in the
+  # repository, so an update opens a PR only when the requirement in Cargo.toml
+  # does not allow the new version. Minor and patch updates are grouped into a
+  # single PR to reduce noise; major updates still get individual PRs for
+  # careful review.
+  - package-ecosystem: cargo
+    directory: /
     schedule:
-      interval: "daily"
-  - package-ecosystem: "github-actions" # Actions used in .github/workflows
-    directory: "/"
+      interval: daily
+    groups:
+      cargo-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+
+  # The measurement on JQaRA and the wikinews example: projects of their own,
+  # which are not published and have no Cargo.lock in the repository. Their
+  # requirements are raised to every new version, patch versions included, so
+  # that their updates open PRs too. Minor and patch updates are grouped, and
+  # major updates get individual PRs.
+  - package-ecosystem: cargo
+    directories:
+      - /eval
+      - /examples/wikinews
     schedule:
-      interval: "daily"
+      interval: weekly
+    versioning-strategy: increase
+    groups:
+      cargo-unpublished-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+
+  # GitHub Actions used in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+    groups:
+      github-actions:
+        patterns:
+          - "*"
