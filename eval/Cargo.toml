@@ -11,7 +11,7 @@ publish = false
 [workspace]
 
 [dependencies]
-lindera = "7.4.1"
+lindera = "7.4.2"
 lindera-tantivy = { path = "..", features = [
     "embed-ipadic",
     "embed-dependency-ipadic",

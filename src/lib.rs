@@ -61,8 +61,8 @@
 //!
 //! ```toml
 //! [dependencies]
-//! lindera = "7.4.1"
-//! lindera-tantivy = { version = "7.4.1", features = ["embed-ipadic"] }
+//! lindera = "7.4.2"
+//! lindera-tantivy = { version = "7.4.2", features = ["embed-ipadic"] }
 //! tantivy = "0.27"
 //! ```
 //!
