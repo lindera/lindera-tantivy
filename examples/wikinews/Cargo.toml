@@ -33,7 +33,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tantivy = "0.27.0"
 tiny_http = "0.12.0"
-tokenizers = "0.23.2"
+tokenizers = "1.0.0"
 ureq = "3.6.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
