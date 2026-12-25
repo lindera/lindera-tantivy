@@ -2,7 +2,7 @@
 
 [`examples/wikinews/`](./) is a small web application in Rust: it puts the articles of the Japanese [Wikinews](https://ja.wikinews.org/) into a Tantivy index, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two. Where [`examples/dependency_pairs.rs`](../dependency_pairs.rs) prints tables for 20 handmade documents, this one is something to use, on some thousands of real articles, and its code is commented for a reader who is new to full-text search and to vector search. With a switch on the page, the search by keywords also counts the dependency pairs of the query, which the index has. It is the example of the same name of [lindera-sqlite](https://github.com/lindera/lindera-sqlite/tree/main/examples/wikinews), with the same page and the same API, on Tantivy.
 
-The example is a Cargo project of its own, out of the package `lindera-tantivy`, so that its dependencies do not reach the builds of the crate. It reads the dictionary and the model of the dependency filter from files, which it downloads, and not from inside the build. CI does not run it.
+The example is a Cargo project of its own, out of the package `lindera-tantivy`, so that its dependencies do not reach the builds of the crate. It reads the dictionary and the model of the dependency filter from files, which it downloads, and not from inside the build. CI checks its format and runs its tests, with the feature `embedded`, on Linux alone; it does not run the programs.
 
 | File | Contents |
 | --- | --- |

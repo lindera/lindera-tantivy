@@ -508,7 +508,7 @@ The limits, as the output shows them:
 
 #### Measuring the weights
 
-The weights of the pairs, 0.25 for a pair A and 0.5 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer. Its questions come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL). The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI does not run, measures them:
+The weights of the pairs, 0.25 for a pair A and 0.5 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer. Its questions come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL). The program in [`eval/`](eval/src/main.rs), a Cargo project of its own whose tests CI runs on Linux alone, measures them:
 
 - As the evaluator of JQaRA does, it ranks the candidates of each question among themselves, each as its title and its text, in an index of its own with the fields of the example, with IPADIC: 1,667 questions with 100 candidates each in the split test, and 1,737 with 50 in the split dev.
 - A candidate without a word of the question ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
@@ -560,7 +560,7 @@ From the morphemes, the model for `unidic` gives the right head for 84.81% to 86
 
 ## Search Wikinews in a web application
 
-[`examples/wikinews/`](examples/wikinews/README.md) is a small web application: it puts the articles of the Japanese Wikinews into a Tantivy index with `LinderaTokenizer`, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two, with a switch that adds the dependency pairs of the query to the ranking of the keywords. It is a Cargo project of its own that CI does not run, and it downloads the articles, the dictionary and the models that it needs. [lindera-sqlite](https://github.com/lindera/lindera-sqlite/tree/main/examples/wikinews) has the same application on SQLite.
+[`examples/wikinews/`](examples/wikinews/README.md) is a small web application: it puts the articles of the Japanese Wikinews into a Tantivy index with `LinderaTokenizer`, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two, with a switch that adds the dependency pairs of the query to the ranking of the keywords. It is a Cargo project of its own whose tests CI runs on Linux alone, and it downloads the articles, the dictionary and the models that it needs. [lindera-sqlite](https://github.com/lindera/lindera-sqlite/tree/main/examples/wikinews) has the same application on SQLite.
 
 ```shell
 cargo run --release --manifest-path examples/wikinews/Cargo.toml --bin index
