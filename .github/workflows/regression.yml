@@ -64,3 +64,81 @@ jobs:
 
       - name: Run test
         run: cargo test --target "${{ matrix.platform.target }}" --features embed-ipadic,embed-dependency-ipadic ${{ matrix.platform.skip_test_run == true && '--no-run' || '' }}
+
+  # eval/ and examples/wikinews/ are Cargo projects of their own, with a workspace of
+  # their own, so the jobs above neither format-check nor build them (#138). The jobs
+  # below do, on a pull request that changes them or the package lindera-tantivy that
+  # they depend on by path, and on every push to main and manual run.
+  detect-changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      eval: ${{ steps.filter.outputs.eval }}
+      wikinews: ${{ steps.filter.outputs.wikinews }}
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Detect file changes
+        uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            # The package lindera-tantivy, which both projects depend on by path, and
+            # this workflow, referenced below with `- *shared`.
+            shared: &shared
+              - 'Cargo.toml'
+              - 'src/**'
+              - '.github/workflows/regression.yml'
+            eval:
+              - 'eval/**'
+              - *shared
+            wikinews:
+              - 'examples/wikinews/**'
+              - *shared
+
+  # One OS is enough: the two projects are not published and have no code that
+  # depends on the OS; what breaks them is the API of their dependencies.
+  test-eval:
+    name: Test eval
+    needs: [format, detect-changes]
+    if: github.event_name != 'pull_request' || needs.detect-changes.outputs.eval == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Run format
+        run: cargo fmt --manifest-path eval/Cargo.toml -- --check
+
+      - name: Run test
+        run: cargo test --manifest-path eval/Cargo.toml
+
+  test-wikinews:
+    name: Test wikinews
+    needs: [format, detect-changes]
+    if: github.event_name != 'pull_request' || needs.detect-changes.outputs.wikinews == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Run format
+        run: cargo fmt --manifest-path examples/wikinews/Cargo.toml -- --check
+
+      # With the feature `embedded`, the tests take the dictionary and the model of the
+      # dependency filter from inside the build, and download nothing.
+      - name: Run test
+        run: cargo test --manifest-path examples/wikinews/Cargo.toml --features embedded

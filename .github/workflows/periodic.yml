@@ -61,3 +61,46 @@ jobs:
 
       - name: Run test
         run: cargo test --target "${{ matrix.platform.target }}" --features embed-ipadic,embed-dependency-ipadic ${{ matrix.platform.skip_test_run == true && '--no-run' || '' }}
+
+  # eval/ and examples/wikinews/, as in regression.yml (#138). They track no Cargo.lock,
+  # so an update of a dependency within the requirements of their Cargo.toml makes no
+  # Dependabot PR; these runs show within a week when such an update breaks them.
+  test-eval:
+    name: Test eval
+    needs: [format]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Run format
+        run: cargo fmt --manifest-path eval/Cargo.toml -- --check
+
+      - name: Run test
+        run: cargo test --manifest-path eval/Cargo.toml
+
+  test-wikinews:
+    name: Test wikinews
+    needs: [format]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Run format
+        run: cargo fmt --manifest-path examples/wikinews/Cargo.toml -- --check
+
+      - name: Run test
+        run: cargo test --manifest-path examples/wikinews/Cargo.toml --features embedded
