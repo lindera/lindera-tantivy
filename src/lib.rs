@@ -50,8 +50,8 @@
 //! one token for each bunsetsu that depends on another: a pair of words such as `頭痛>治す`
 //! (`form: word`) or `頭痛/を>治す` (`form: word_particle`). A `LinderaTokenizer` with the
 //! two filters is then the tokenizer of a field of pairs, next to the field of the text.
-//! The section [Search with dependency pairs](https://github.com/lindera/lindera-tantivy#search-with-dependency-pairs)
-//! of the README shows how to index and query the pairs. Without `japanese_dependency`
+//! The page [Search with Dependency Pairs](https://lindera.github.io/lindera-tantivy/guide/dependency_pairs.html)
+//! of the documentation shows how to index and query the pairs. Without `japanese_dependency`
 //! before it, `japanese_dependency_pair` returns an error for a text that has a token, and
 //! the tokenizer panics on it.
 //!

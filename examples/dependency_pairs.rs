@@ -43,8 +43,9 @@
 //! "An error occurred in a thread": the message of the filter is in the output
 //! of the panic only.
 //!
-//! The section "Search with dependency pairs" of the README shows the output and
-//! how to read it. The first argument chooses the dictionary, `ipadic` (the
+//! The page "Search with Dependency Pairs" of the documentation
+//! (<https://lindera.github.io/lindera-tantivy/guide/dependency_pairs.html>)
+//! shows the output and how to read it. The first argument chooses the dictionary, `ipadic` (the
 //! default) or `unidic`, and the build has to embed it and its model. Run it
 //! with IPADIC:
 //!
@@ -144,7 +145,8 @@ mod example {
     ///
     /// The weights of the pairs are those with the best nDCG@10 on the split dev
     /// of JQaRA, among 0, 0.25, 0.5, 1, 2 and 4 for each: the program in `eval/`
-    /// measures them, and the README gives the results.
+    /// measures them, and the page "Measuring the Weights" of the documentation
+    /// gives the results.
     const WEIGHT_A: f32 = 0.25;
 
     /// The boost for each pair B of the query that a document has. B names the

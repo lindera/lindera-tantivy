@@ -109,8 +109,8 @@ const CONTENT_WORDS: [&str; 3] = ["名詞", "動詞", "形容詞"];
 /// What the keywords add to the score of an article, with the dependencies on, for each pair
 /// of the query that it has: 0.25 for a pair without the particle, and 0.5 more when it has
 /// the pair with the particle too. These are the weights of `examples/dependency_pairs.rs`,
-/// which the repository measured on a set of quiz questions (the section "Measuring the
-/// weights" of its README): there, a constant for each pair raised the quality of the ranking
+/// which the repository measured on a set of quiz questions (the page "Measuring the
+/// Weights" of its documentation): there, a constant for each pair raised the quality of the ranking
 /// a little, and reliably, over the words alone.
 pub const WEIGHT_PAIR: Score = 0.25;
 pub const WEIGHT_PARTICLE: Score = 0.5;

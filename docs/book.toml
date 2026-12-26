@@ -1,0 +1,19 @@
+[book]
+authors = ["Lindera Project"]
+language = "en"
+src = "src"
+title = "lindera-tantivy Documentation"
+description = "A tokenizer for Tantivy that tokenizes text with Lindera"
+
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/lindera/lindera-tantivy"
+edit-url-template = "https://github.com/lindera/lindera-tantivy/edit/main/docs/{path}"
+site-url = "/lindera-tantivy/"
+
+[output.html.playground]
+# The examples need the crates of Lindera and their dictionaries, which the
+# Rust playground does not have: a button "Run" would give an error.
+runnable = false

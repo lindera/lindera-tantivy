@@ -1,0 +1,71 @@
+name: Deploy documentation
+
+# A pull request builds both books, and publishes nothing. main publishes them. The pages put
+# in the files of examples/ with {{#include}}, so a change of these builds the books too.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "examples/*.rs"
+      - "examples/lindera.yml"
+      - ".github/workflows/deploy-docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "examples/*.rs"
+      - "examples/lindera.yml"
+      - ".github/workflows/deploy-docs.yml"
+
+# The runs on main queue up from their start, so that an older one does not publish last. A new push
+# to a pull request cancels the run of the push before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      # The version that docs/src/development/documentation.md names.
+      - name: Install mdBook
+        run: |
+          mkdir -p "$RUNNER_TEMP/mdbook"
+          curl -fsSL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP/mdbook"
+          echo "$RUNNER_TEMP/mdbook" >> "$GITHUB_PATH"
+
+      # The English book first: mdbook empties the directory that it writes to.
+      - name: Build books
+        run: |
+          mdbook build docs --dest-dir "$RUNNER_TEMP/site"
+          mdbook build docs/ja --dest-dir "$RUNNER_TEMP/site/ja"
+
+      - name: Upload books
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Deploy
+    needs: [build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
