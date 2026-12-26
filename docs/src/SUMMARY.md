@@ -17,3 +17,12 @@
 - [Search Wikinews in a Web Application](guide/wikinews.md)
 - [Troubleshooting](guide/troubleshooting.md)
 - [API Reference](guide/api_reference.md)
+
+# Developer Guide
+
+- [Build](development/build.md)
+- [Architecture](development/architecture.md)
+- [Testing](development/testing.md)
+- [Lint and Benchmark](development/lint_and_benchmark.md)
+- [Documentation](development/documentation.md)
+- [Release](development/release.md)
