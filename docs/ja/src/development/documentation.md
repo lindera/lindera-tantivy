@@ -31,6 +31,7 @@ mdbook serve docs/ja --open
 - 1 つの説明は 1 か所に書きます。`README.md`、Wikinews の例の README、doc comment は、ここのページにリンクし、説明を繰り返しません。Lindera の機能は [Lindera のドキュメント](https://lindera.github.io/lindera/)に、型やメソッドは docs.rs にリンクします。
 - ページのコードは `examples/` のファイルで、写しではなく `\{{#include ../../../../examples/<ファイル>}}` で差し込みます（日本語版のページは英語版より 1 つ深いので、`../` が 1 つ多くなります）。`cargo test` が例をビルドするので、ページに出るコードはビルドが通ります。CI は IPADIC が必要な例をビルドし、`make test` はすべてをビルドします。
 - コマンドは実行し、その出力を貼ります。
+- はじめにのページ（`README.md`）へは `index.md` でリンクします。mdBook はこのページを `index.html` として出し、`README.md` へのリンクを、存在しない `README.html` へのリンクに変えるからです。
 - mdBook は、ほかのページと見出しへのリンクを検査しません。ブラウザでたどって確かめます。
 
 ## 公開

@@ -26,7 +26,7 @@ Search Result:
 {"body":["成田国際空港（なりたこくさいくうこう、英: Narita International Airport）は、千葉県成田市南東部から芝山町北部にかけて建設された日本最大の国際拠点空港である。首都圏東部（東京の東60km）に位置している。空港コードはNRT。"],"id":["1"],"title":["成田国際空港"]}
 ```
 
-The article about Tokyo International Airport comes first, with 東京 in its title and in its text. The one about Narita has it in its text only, in 東京の東60km, and the one about Kansai does not have it. The tokenizer `default` of Tantivy would keep a title such as 東京国際空港 as one token, as it has no space and no punctuation (see the [Introduction](../README.md)).
+The article about Tokyo International Airport comes first, with 東京 in its title and in its text. The one about Narita has it in its text only, in 東京の東60km, and the one about Kansai does not have it. The tokenizer `default` of Tantivy would keep a title such as 東京国際空港 as one token, as it has no space and no punctuation (see [What it is for](../index.md#what-it-is-for)).
 
 The first build embeds IPADIC, and takes about a minute on a machine with 32 cores.
 

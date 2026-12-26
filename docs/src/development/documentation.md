@@ -31,6 +31,7 @@ mdbook serve docs/ja --open
 - An explanation has one place. `README.md`, the README of the example of Wikinews and the doc comments link to a page here, and do not repeat it. For what Lindera does, link to the [documentation of Lindera](https://lindera.github.io/lindera/); for a type or a method, to docs.rs.
 - The code of a page is a file of `examples/`, put in with `\{{#include ../../../examples/<file>}}`, and not a copy. `cargo test` builds the examples, so the code that the pages show builds: CI builds those that need IPADIC, and `make test` all of them.
 - Run the commands, and paste their output.
+- Link to the introduction, `README.md`, as `index.md`: mdBook publishes it as `index.html`, and turns a link to `README.md` into one to `README.html`, which does not exist.
 - mdBook does not check the links to other pages and to headings: follow them in the browser.
 
 ## Publication
