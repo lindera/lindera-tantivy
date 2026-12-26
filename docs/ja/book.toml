@@ -1,0 +1,18 @@
+[book]
+authors = ["Lindera Project"]
+language = "ja"
+src = "src"
+title = "lindera-tantivy ドキュメント"
+description = "Lindera でテキストを分かち書きする Tantivy のトークナイザー"
+
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/lindera/lindera-tantivy"
+edit-url-template = "https://github.com/lindera/lindera-tantivy/edit/main/docs/ja/{path}"
+site-url = "/lindera-tantivy/ja/"
+
+# The search of mdBook indexes no Japanese words.
+[output.html.search]
+enable = false

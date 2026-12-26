@@ -1,0 +1,14 @@
+[book]
+authors = ["Lindera Project"]
+language = "en"
+src = "src"
+title = "lindera-tantivy Documentation"
+description = "A tokenizer for Tantivy that tokenizes text with Lindera"
+
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/lindera/lindera-tantivy"
+edit-url-template = "https://github.com/lindera/lindera-tantivy/edit/main/docs/{path}"
+site-url = "/lindera-tantivy/"

@@ -10,6 +10,8 @@ readme = "README.md"
 keywords = ["tokenizer", "tantivy", "lindera"]
 categories = ["text-processing"]
 license = "MIT"
+# The books of docs/ are published on GitHub Pages, and the crate does not need them.
+exclude = ["docs/"]
 
 [features]
 embed-ipadic = ["lindera/embed-ipadic"] # Include Japanese dictionary (IPADIC)
