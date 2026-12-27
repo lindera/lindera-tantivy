@@ -31,23 +31,24 @@ fn token_texts(tokenizer: &mut LinderaTokenizer, text: &str) -> Vec<String> {
 
 #[test]
 fn test_number_in_kanji_becomes_digits() {
-    let cases = [
+    let cases: [(&str, &[&str]); 13] = [
         // With a counter
-        ("三本", "3本"),
-        ("3本", "3本"),
-        ("三十五本", "35本"),
-        ("35本", "35本"),
-        ("二千二十六年", "2026年"),
-        ("一万円", "10000円"),
+        ("三本", &["3", "本"]),
+        ("3本", &["3", "本"]),
+        ("三十五本", &["35", "本"]),
+        ("35本", &["35", "本"]),
+        ("二千二十六年", &["2026", "年"]),
+        ("一万円", &["10000", "円"]),
         // Without one
-        ("百二十三", "123"),
-        // Words of the dictionary
-        ("一つ", "一つ"),
-        ("十二月", "十二月"),
+        ("百二十三", &["123"]),
+        // Words of the dictionary, which the same number in digits is not
+        ("一つ", &["一つ"]),
+        ("十二月", &["十二月"]),
+        ("12月", &["12", "月"]),
         // What the conversion gets wrong, as the user guide says
-        ("二三日", "23日"),
-        ("万円", "10000円"),
-        ("十分", "10分"),
+        ("二三日", &["23", "日"]),
+        ("万円", &["10000", "円"]),
+        ("十分", &["10", "分"]),
     ];
 
     let mut tokenizer = example_tokenizer();
@@ -56,14 +57,14 @@ fn test_number_in_kanji_becomes_digits() {
         .iter()
         .filter_map(|(text, expected)| {
             let texts = token_texts(&mut tokenizer, text);
-            (texts != [*expected]).then(|| format!("{text}: {texts:?}, not {expected:?}"))
+            (texts != *expected).then(|| format!("{text}: {texts:?}, not {expected:?}"))
         })
         .collect();
     assert!(mismatches.is_empty(), "{mismatches:#?}");
 }
 
 #[test]
-fn test_number_with_counter_is_found_in_either_form() -> tantivy::Result<()> {
+fn test_number_is_found_in_either_form() -> tantivy::Result<()> {
     let mut schema_builder = Schema::builder();
     let body = schema_builder.add_text_field(
         "body",
@@ -77,14 +78,36 @@ fn test_number_with_counter_is_found_in_either_form() -> tantivy::Result<()> {
     index.tokenizers().register("lang_ja", example_tokenizer());
 
     let mut index_writer = index.writer_with_num_threads(1, 50_000_000)?;
-    for text in ["鉛筆を三十五本買う", "鉛筆を35本買う", "鉛筆を三本買う"] {
+    for text in [
+        "鉛筆を三十五本買う",
+        "鉛筆を35本買う",
+        "鉛筆を三本買う",
+        "35人が本を読む",
+    ] {
         index_writer.add_document(doc!(body => text))?;
     }
     index_writer.commit()?;
 
     let searcher = index.reader()?.searcher();
-    let query_parser = QueryParser::for_index(&index, vec![body]);
-    for query_str in ["三十五本", "35本"] {
+    let mut query_parser = QueryParser::for_index(&index, vec![body]);
+    query_parser.set_conjunction_by_default();
+    let cases: [(&str, &[u32]); 9] = [
+        // A phrase: the number, and the counter at the next position
+        ("三十五本", &[0, 1]),
+        ("35本", &[0, 1]),
+        ("\"35 本\"", &[0, 1]),
+        // The word after a joined number is at the next position too
+        ("三十五本買う", &[0, 1]),
+        ("35本買う", &[0, 1]),
+        // Two words, anywhere in the text
+        ("三十五 本", &[0, 1, 3]),
+        ("35 本", &[0, 1, 3]),
+        // The number alone
+        ("三十五", &[0, 1, 3]),
+        ("35", &[0, 1, 3]),
+    ];
+    let mut mismatches = Vec::new();
+    for (query_str, expected) in cases {
         let query = query_parser.parse_query(query_str)?;
         let mut doc_ids: Vec<_> = searcher
             .search(&query, &DocSetCollector)?
@@ -92,8 +115,10 @@ fn test_number_with_counter_is_found_in_either_form() -> tantivy::Result<()> {
             .map(|address| address.doc_id)
             .collect();
         doc_ids.sort_unstable();
-        // The first two documents, and not the one with 三本.
-        assert_eq!(doc_ids, [0, 1], "query {query_str}");
+        if doc_ids != expected {
+            mismatches.push(format!("{query_str}: {doc_ids:?}, not {expected:?}"));
+        }
     }
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
     Ok(())
 }

@@ -18,15 +18,16 @@ The character filters change the text before the segmenter reads it, in their or
 
 The token filters change the tokens after it, in their order:
 
-- `japanese_compound_word` joins the tokens in a row that have the tag listed into one token, tagged `名詞,数`: here the characters of a number in kanji, each of which is a token in IPADIC.
-- `japanese_number` writes a number in kanji in Arabic digits, when every character of the token is part of the number: 三十五 becomes 35. A word of the dictionary that has a number in it, such as 一つ or 十二月, stays as it is.
-- The second `japanese_compound_word` joins the number with its counter: 三十五本 and 35本 both become 35本. It comes after `japanese_number`, which does not convert a number joined with its counter.
+- `japanese_compound_word` joins the tokens in a row that have the tag listed into one token, tagged `名詞,数`: here the characters of a number in kanji, each of which is a token in IPADIC. The counter after the number stays a token of its own, since `japanese_number` does not convert a number joined with its counter.
+- `japanese_number` writes a number in kanji in Arabic digits, when every character of the token is part of the number: 三十五 becomes 35. A word of the dictionary that has a number in it, such as 一つ or 十二月, stays as it is, so 12月 does not find 十二月.
 - `japanese_stop_tags` drops the tokens of the parts of speech listed, the particles, the auxiliary verbs, the symbols and the like.
 - `japanese_katakana_stem` drops the long vowel mark at the end of a token in katakana longer than `min` characters, here four or more: コンピューター becomes コンピュータ.
 - `remove_diacritical_mark` removes the diacritical marks of the Latin letters, with `japanese: false` leaving the dakuten and the handakuten of the kana.
 - `lowercase` lowers the case of the Latin letters: TOKYO becomes tokyo.
 
-`japanese_number` does not know what a number means. 二三日, two or three days, becomes 23日, and a unit without a number, as in 単位は万円, becomes 10000円. The query 十分 becomes 10分, ten minutes, and does not find 十分な, enough, where 十分 is a word of the dictionary. To keep the numbers as they are written, remove `japanese_number`.
+So 三十五本 and 35本 both become the tokens 35 and 本, one after the other, and a text with either is found by 三十五本, by 35本, by 35 alone, and by `35 本` with a space, which `QueryParser` takes as two words. The counter is a word of the index too: 本, a book, also finds 三十五本.
+
+`japanese_number` does not know what a number means. 二三日, two or three days, becomes 23 and 日, and a unit without a number, as in 単位は万円, becomes 10000 and 円. The query 十分 becomes 10 and 分, ten minutes, and does not find 十分な, enough, where 十分 is a word of the dictionary. To keep the numbers as they are written, remove `japanese_number`.
 
 ## The program
 

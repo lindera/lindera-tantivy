@@ -13,7 +13,7 @@ use lindera::analysis::character_filter::BoxCharacterFilter;
 use lindera::analysis::token_filter::BoxTokenFilter;
 use lindera::analysis::tokenizer::{Tokenizer as LTokenizer, TokenizerBuilder};
 
-use crate::stream::LinderaTokenStream;
+use crate::stream::{LinderaTokenStream, give_joined_tokens_one_position};
 
 /// A Tantivy tokenizer that uses Lindera for morphological analysis.
 ///
@@ -26,6 +26,14 @@ use crate::stream::LinderaTokenStream;
 ///
 /// The tokenizer supports character filters and token filters to customize the
 /// tokenization process.
+///
+/// # Positions
+///
+/// The positions of the tokens are those that Lindera gives, but for a token that a filter
+/// joined from others, as `japanese_compound_word` does: Lindera leaves it at all of their
+/// positions, and here it has one, so that the next token is at the next position, where a
+/// phrase query of Tantivy looks for it. A token that a filter dropped leaves its position
+/// empty.
 ///
 /// # Examples
 ///
@@ -291,8 +299,10 @@ impl Tokenizer for LinderaTokenizer {
     #[inline]
     fn token_stream<'a>(&'a mut self, text: &'a str) -> LinderaTokenStream<'a> {
         self.token.reset();
+        let mut tokens = self.tokenizer.tokenize(text).unwrap();
+        give_joined_tokens_one_position(&mut tokens);
         LinderaTokenStream {
-            tokens: self.tokenizer.tokenize(text).unwrap(),
+            tokens,
             token: &mut self.token,
             current_index: 0,
         }

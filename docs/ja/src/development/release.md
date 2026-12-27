@@ -13,7 +13,7 @@ lindera-tantivy の版の番号は、依存する Lindera の版の番号と同�
 | `eval/Cargo.toml`、`examples/wikinews/Cargo.toml` | `lindera` の要求 |
 | `examples/wikinews/README.md` | `index` がダウンロードする辞書とモデルの配布物の名前。Lindera の版を含みます |
 
-`eval/` と `examples/wikinews/` は crate にパスで依存し、リリースしません。前の版の番号で `git grep -n 7.4.2` を流すと、これらの場所が見つかります。[重みの計測](../guide/measuring_weights.md)のように、結果をその版で測ったと書いている所は、測り直さない限り版を変えません。
+`eval/` と `examples/wikinews/` は crate にパスで依存し、リリースしません。前の版の番号で `git grep -n 7.4.2` を流すと、これらの場所が見つかります。[重みの計測](../guide/measuring_weights.md)のように、結果をその版で測ったと書いている所は、測り直さない限り版を変えません。[トラブルシューティング](../guide/troubleshooting.md)のように、以前の動作がどの版までかを書いている所も変えません。
 
 ## リリースの手順
 
