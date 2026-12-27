@@ -27,6 +27,8 @@ jobs:
       - name: Run format
         run: cargo fmt --all -- --check
 
+  # nightly gives an early warning, for which one platform is enough. More of its jobs only
+  # wait for runners, and one that gets no runner fails the run (#142).
   test:
     name: Test
     needs: [format]
@@ -46,7 +48,12 @@ jobs:
           - runner: windows-latest
             target: aarch64-pc-windows-msvc
             skip_test_run: true
-        toolchain: [stable, beta, nightly]
+        toolchain: [stable, beta]
+        include:
+          - platform:
+              runner: ubuntu-latest
+              target: x86_64-unknown-linux-gnu
+            toolchain: nightly
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - name: Run checkout

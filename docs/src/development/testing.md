@@ -46,7 +46,7 @@ The workflow `regression.yml` runs on each pull request and each push to `main`:
 
 On a pull request, Test eval and Test wikinews run only when the pull request changes their directory, `Cargo.toml`, `src/`, or `regression.yml`: their builds take minutes, for candle and Parquet. On `main`, they run on each push.
 
-The workflow `periodic.yml` runs every Sunday: Test with the stable, beta, and nightly toolchains, and Test eval and Test wikinews each time. The repository has no `Cargo.lock`, so the dependencies can change within the requirements of the files `Cargo.toml` without a pull request of Dependabot, and these runs show such a change that breaks a build within a week.
+The workflow `periodic.yml` runs every Sunday: Test with the stable and beta toolchains on every platform and with nightly on Linux on x86_64 only, and Test eval and Test wikinews each time. The repository has no `Cargo.lock`, so the dependencies can change within the requirements of the files `Cargo.toml` without a pull request of Dependabot, and these runs show such a change that breaks a build within a week.
 
 `deploy-docs.yml` builds the books of this documentation (see [Documentation](documentation.md)).
 

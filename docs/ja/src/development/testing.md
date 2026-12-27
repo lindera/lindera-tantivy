@@ -46,7 +46,7 @@ cargo test --test dependency_pairs --features embed-ipadic,embed-dependency-ipad
 
 pull request では、Test eval と Test wikinews は、pull request がそのディレクトリ、`Cargo.toml`、`src/`、`regression.yml` を変えたときだけ流れます。candle と Parquet があるので、ビルドに数分かかるからです。`main` では push のたびに流れます。
 
-ワークフロー `periodic.yml` は毎週日曜に流れます。Test を stable、beta、nightly の toolchain で流し、Test eval と Test wikinews も毎回流します。リポジトリには `Cargo.lock` がないので、依存は Dependabot の pull request なしに、各 `Cargo.toml` の要求の範囲で変わることがあります。この実行で、ビルドを壊すそうした変化を 1 週間以内に見つけます。
+ワークフロー `periodic.yml` は毎週日曜に流れます。Test を、stable と beta の toolchain ではすべてのプラットフォームで、nightly では x86_64 の Linux だけで流し、Test eval と Test wikinews も毎回流します。リポジトリには `Cargo.lock` がないので、依存は Dependabot の pull request なしに、各 `Cargo.toml` の要求の範囲で変わることがあります。この実行で、ビルドを壊すそうした変化を 1 週間以内に見つけます。
 
 `deploy-docs.yml` は、このドキュメントの本をビルドします（[ドキュメント](documentation.md)を参照）。
 
