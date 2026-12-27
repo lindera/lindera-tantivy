@@ -19,6 +19,18 @@ character_filters:
         リンデラ: Lindera
 
 token_filters:
+  # japanese_number converts a token only when all of it is a number. So join the characters of
+  # a number first, convert it, and join it with its counter last: 三十五本 becomes 35本.
+  - kind: "japanese_compound_word"
+    args:
+      kind: "ipadic"
+      tags:
+        - "名詞,数"
+      new_tag: "名詞,数"
+  - kind: "japanese_number"
+    args:
+      tags:
+        - "名詞,数"
   - kind: "japanese_compound_word"
     args:
       kind: "ipadic"
@@ -26,10 +38,6 @@ token_filters:
         - "名詞,数"
         - "名詞,接尾,助数詞"
       new_tag: "名詞,数"
-  - kind: "japanese_number"
-    args:
-      tags:
-        - "名詞,数"
   - kind: "japanese_stop_tags"
     args:
       tags:
