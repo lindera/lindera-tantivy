@@ -28,7 +28,9 @@ cargo test --test dependency_pairs --features embed-ipadic,embed-dependency-ipad
 | ファイル | 確かめること |
 | --- | --- |
 | `src/tokenizer.rs` | 各辞書でのテキストのトークン（テキスト、オフセット、位置）。フィルター `japanese_dependency` を各モデルで、設定ファイルからも確かめます。各テストはその辞書の feature が必要で、feature がないときは除かれます |
+| `src/stream.rs` | フィルターがまとめたトークン、その後ろのトークン、断片を伴う複合語の位置。捨てたトークンの跡の間隔が残ること |
 | `tests/dependency_pairs.rs` | IPADIC と UniDic での索引のペアのフィールド、`tests/fixtures/japanese_dependency_pair.yml` から作ったペアのトークナイザー、ペアのフィールドに対する `QueryParser`、`japanese_dependency` がないときの panic と、それによる `commit` のエラー |
+| `tests/example_config.rs` | `examples/lindera.yml` が数をどう扱うか。数のトークンと、索引の 三十五本 と 35本 を見つける検索語 |
 | `tests/config_file_env.rs` | `LINDERA_CONFIG_FILE` を使う `LinderaTokenizer::new`。プロセスの環境変数を変えるので、別のファイルにしています。Cargo は `tests/` のファイルごとに別の実行ファイルをビルドします |
 
 辞書が必要なテストは、例と同じく `#[cfg(feature = "...")]` の中にあり、どの feature の組でもすべてのターゲットをビルドできます。

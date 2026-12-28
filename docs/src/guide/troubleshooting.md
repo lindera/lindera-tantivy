@@ -12,6 +12,12 @@ called `Result::unwrap()` on an `Err` value: LinderaError { kind: Args, source: 
 
 Put `japanese_dependency` before `japanese_dependency_pair`, as [Search with Dependency Pairs](dependency_pairs.md#a-configuration-file-for-a-field-of-pairs) does.
 
+## A phrase no longer finds a text after an update
+
+Up to version 7.4.2, a token that a filter joined from others, as `japanese_compound_word` does, kept all of their positions. It now has one, and the next token is at the next position (see [Architecture](../development/architecture.md#from-a-text-to-the-tokens-of-tantivy)). An index that an earlier version made has the old positions, so a phrase that goes on after a joined token does not find its texts: make the index again. The same goes for a compound that `korean_decompound` kept in its mode `mixed`, when a filter after it dropped all the fragments of the compound. Any other index stays as it is.
+
+An index made with `examples/lindera.yml` of an earlier version has to be made again too, when the program takes the new file: the tokens of the numbers have changed.
+
 ## The link fails with "relocation R_X86_64_PC32 out of range"
 
 One binary cannot embed all the dictionaries: they add up to about 4.4 GB, and on x86-64 Linux a binary with all ten fails to link with this message. Turn on the features of the dictionaries that the program uses only, and load the others from their directories (see [Installation](installation.md)).

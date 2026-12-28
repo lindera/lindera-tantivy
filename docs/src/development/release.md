@@ -13,7 +13,7 @@ A version of lindera-tantivy has the number of the version of Lindera that it de
 | `eval/Cargo.toml`, `examples/wikinews/Cargo.toml` | The requirement of `lindera` |
 | `examples/wikinews/README.md` | The names of the archives of the dictionary and of the model that `index` downloads, which have the version of Lindera |
 
-`eval/` and `examples/wikinews/` depend on the crate by path, and are not released. `git grep -n 7.4.2`, with the version before, finds these places. Leave the version where a text says that a result was measured with it, as in [Measuring the Weights](../guide/measuring_weights.md), unless the result is measured again.
+`eval/` and `examples/wikinews/` depend on the crate by path, and are not released. `git grep -n 7.4.2`, with the version before, finds these places. Leave the version where a text says that a result was measured with it, as in [Measuring the Weights](../guide/measuring_weights.md), unless the result is measured again. Leave it too where a text says which version was the last with an old behavior, as in [Troubleshooting](../guide/troubleshooting.md).
 
 ## Make a release
 

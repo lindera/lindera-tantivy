@@ -28,7 +28,9 @@ cargo test --test dependency_pairs --features embed-ipadic,embed-dependency-ipad
 | File | What it checks |
 | --- | --- |
 | `src/tokenizer.rs` | The tokens of a text with each dictionary: their texts, offsets and positions; the filter `japanese_dependency` with each of its models, and from a configuration file. Each test needs the feature of its dictionary, and is left out without it |
+| `src/stream.rs` | The positions of the tokens that a filter joined, of those after them, and of a compound with its fragments; the gaps of dropped tokens, which stay |
 | `tests/dependency_pairs.rs` | A field of pairs in an index, with IPADIC and with UniDic; the tokenizer of pairs from `tests/fixtures/japanese_dependency_pair.yml`; `QueryParser` on a field of pairs; the panic without `japanese_dependency`, and the error of `commit` that it gives |
+| `tests/example_config.rs` | What `examples/lindera.yml` makes of numbers: their tokens, and the queries that find 三十五本 and 35本 in an index |
 | `tests/config_file_env.rs` | `LinderaTokenizer::new` with `LINDERA_CONFIG_FILE`. It is a file of its own, as it changes the environment of the process, and Cargo builds each file of `tests/` into its own executable |
 
 A test that needs a dictionary is in `#[cfg(feature = "...")]`, as are the examples, so that every group of features builds all the targets.
