@@ -23,21 +23,9 @@ fn main() -> tantivy::Result<()> {
             .set_stored(),
     );
 
-    // add title field
-    let title = schema_builder.add_text_field(
-        "title",
-        TextOptions::default()
-            .set_indexing_options(
-                TextFieldIndexing::default()
-                    .set_tokenizer("lang_ja")
-                    .set_index_option(IndexRecordOption::WithFreqsAndPositions),
-            )
-            .set_stored(),
-    );
-
-    // add body field
-    let body = schema_builder.add_text_field(
-        "body",
+    // add text field
+    let text = schema_builder.add_text_field(
+        "text",
         TextOptions::default()
             .set_indexing_options(
                 TextFieldIndexing::default()
@@ -62,29 +50,19 @@ fn main() -> tantivy::Result<()> {
     // register Lindera tokenizer
     index.tokenizers().register("lang_ja", tokenizer);
 
-    // create index writer
-    let mut index_writer = index.writer(50_000_000)?;
+    // create index writer, with one thread to keep the documents in their order
+    let mut index_writer = index.writer_with_num_threads(1, 50_000_000)?;
 
-    // add document
-    index_writer.add_document(doc!(
-    id => "1",
-    title => "成田国際空港",
-    body => "成田国際空港（なりたこくさいくうこう、英: Narita International Airport）は、千葉県成田市南東部から芝山町北部にかけて建設された日本最大の国際拠点空港である。首都圏東部（東京の東60km）に位置している。空港コードはNRT。"
-    )).unwrap();
-
-    // add document
-    index_writer.add_document(doc!(
-    id => "2",
-    title => "東京国際空港",
-    body => "東京国際空港（とうきょうこくさいくうこう、英語: Tokyo International Airport）は、東京都大田区にある日本最大の空港。通称は羽田空港（はねだくうこう、英語: Haneda Airport）であり、単に「羽田」と呼ばれる場合もある。空港コードはHND。"
-    )).unwrap();
-
-    // add document
-    index_writer.add_document(doc!(
-    id => "3",
-    title => "関西国際空港",
-    body => "関西国際空港（かんさいこくさいくうこう、英: Kansai International Airport）は大阪市の南西35㎞に位置する西日本の国際的な玄関口であり、関西三空港の一つとして大阪国際空港（伊丹空港）、神戸空港とともに関西エアポート株式会社によって一体運営が行われている。"
-    )).unwrap();
+    // add documents, an ID and a text to a line, after the names of the columns
+    let documents_file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("shared")
+        .join("documents.tsv");
+    for line in std::fs::read_to_string(documents_file)?.lines().skip(1) {
+        if let Some((document_id, document_text)) = line.split_once('\t') {
+            index_writer.add_document(doc!(id => document_id, text => document_text))?;
+        }
+    }
 
     // commit
     index_writer.commit()?;
@@ -95,21 +73,22 @@ fn main() -> tantivy::Result<()> {
     // create searcher
     let searcher = reader.searcher();
 
-    // create querhy parser
-    let query_parser = QueryParser::for_index(&index, vec![title, body]);
+    // create query parser
+    let query_parser = QueryParser::for_index(&index, vec![text]);
 
-    // parse query
-    let query_str = "ＴＯＫＹＯ";
-    let query = query_parser.parse_query(query_str)?;
-    println!("Query String: {query_str}");
+    for query_str in ["東京 限定", "35本", "lindera"] {
+        // parse query
+        let query = query_parser.parse_query(query_str)?;
+        println!("Query String: {query_str}");
+        println!("Parsed Query: {query:?}");
 
-    // search
-    println!("Parsed Query: {query:?}");
-    let top_docs = searcher.search(&query, &TopDocs::with_limit(10).order_by_score())?;
-    println!("Search Result:");
-    for (_, doc_address) in top_docs {
-        let retrieved_doc: TantivyDocument = searcher.doc(doc_address)?;
-        println!("{}", retrieved_doc.to_json(&schema));
+        // search
+        let top_docs = searcher.search(&query, &TopDocs::with_limit(10).order_by_score())?;
+        println!("Search Result:");
+        for (_, doc_address) in top_docs {
+            let retrieved_doc: TantivyDocument = searcher.doc(doc_address)?;
+            println!("{}", retrieved_doc.to_json(&schema));
+        }
     }
 
     Ok(())

@@ -30,10 +30,32 @@ cargo test --test dependency_pairs --features embed-ipadic,embed-dependency-ipad
 | `src/tokenizer.rs` | The tokens of a text with each dictionary: their texts, offsets and positions; the filter `japanese_dependency` with each of its models, and from a configuration file. Each test needs the feature of its dictionary, and is left out without it |
 | `src/stream.rs` | The positions of the tokens that a filter joined, of those after them, and of a compound with its fragments; the gaps of dropped tokens, which stay |
 | `tests/dependency_pairs.rs` | A field of pairs in an index, with IPADIC and with UniDic; the tokenizer of pairs from `tests/fixtures/japanese_dependency_pair.yml`; `QueryParser` on a field of pairs; the panic without `japanese_dependency`, and the error of `commit` that it gives |
-| `tests/example_config.rs` | What `examples/lindera.yml` makes of numbers: their tokens, and the queries that find 三十五本 and 35本 in an index |
+| `tests/example_config.rs` | The tokenizer of `examples/lindera.yml`, with [the shared files](#the-files-shared-with-lindera-sqlite-and-lindera-duckdb): the tokens of the texts, and the documents that the queries find. Also the phrases that find 三十五本 and 35本, which depend on the positions of Tantivy |
 | `tests/config_file_env.rs` | `LinderaTokenizer::new` with `LINDERA_CONFIG_FILE`. It is a file of its own, as it changes the environment of the process, and Cargo builds each file of `tests/` into its own executable |
 
 A test that needs a dictionary is in `#[cfg(feature = "...")]`, as are the examples, so that every group of features builds all the targets.
+
+## The files shared with lindera-sqlite and lindera-duckdb
+
+lindera-tantivy, [lindera-sqlite](https://github.com/lindera/lindera-sqlite) and [lindera-duckdb](https://github.com/lindera/lindera-duckdb) have the same configuration for IPADIC, and test it with the same texts, documents and queries. A result that differs between two of them comes from the engines, or is a bug.
+
+| File | Contents |
+| --- | --- |
+| `examples/lindera.yml` | The configuration, which is `resources/lindera.yml` in the other two |
+| `resources/shared/tokens.tsv` | Texts, and the tokens of each |
+| `resources/shared/documents.tsv` | Documents to search |
+| `resources/shared/queries.tsv` | Queries, and the documents that have all of the words of each |
+
+`tests/example_config.rs` reads the four files, and `examples/tokenize_with_config.rs` the configuration and the documents. The positions, the phrases and the scores differ between the engines, so the files have none of them.
+
+Change these files in the three repositories, so that they stay the same, byte for byte. This compares them with those of lindera-duckdb, and prints nothing when they are the same:
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/lindera/lindera-duckdb/main/resources/lindera.yml | cmp - examples/lindera.yml
+for file in tokens documents queries; do
+  curl -fsSL "https://raw.githubusercontent.com/lindera/lindera-duckdb/main/resources/shared/$file.tsv" | cmp - "resources/shared/$file.tsv"
+done
+```
 
 ## CI
 

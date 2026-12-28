@@ -35,6 +35,7 @@ feature `embed-*` は Lindera の同じ feature を有効にし、Lindera の辞
 | `src/` | crate 本体（[構成](architecture.md)を参照） |
 | `tests/` | 統合テストと、`tests/fixtures/` にあるその設定ファイル |
 | `examples/` | 利用者ガイドがページに差し込む例と、`lindera.yml` |
+| `resources/shared/` | テストのテキスト、文書、クエリ。lindera-sqlite と lindera-duckdb にも同じものがある（[テスト](testing.md#lindera-sqlite-と-lindera-duckdb-との共通のファイル)を参照） |
 | `benches/` | ベンチマーク |
 | `eval/` | 係り受けペアの重みの計測。独立した Cargo のプロジェクト |
 | `examples/wikinews/` | Web アプリ。独立した Cargo のプロジェクト |

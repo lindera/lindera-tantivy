@@ -35,6 +35,7 @@ A dictionary is large, and the binaries with it too: UniDic CWJ and UniDic CSJ a
 | `src/` | The crate (see [Architecture](architecture.md)) |
 | `tests/` | The integration tests, and their configuration files in `tests/fixtures/` |
 | `examples/` | The examples, which the user guide puts in its pages, and `lindera.yml` |
+| `resources/shared/` | The texts, the documents and the queries of the tests that lindera-sqlite and lindera-duckdb have too (see [Testing](testing.md#the-files-shared-with-lindera-sqlite-and-lindera-duckdb)) |
 | `benches/` | The benchmark |
 | `eval/` | The measurement of the weights of the dependency pairs, a Cargo project of its own |
 | `examples/wikinews/` | The web application, a Cargo project of its own |

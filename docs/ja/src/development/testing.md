@@ -30,10 +30,32 @@ cargo test --test dependency_pairs --features embed-ipadic,embed-dependency-ipad
 | `src/tokenizer.rs` | 各辞書でのテキストのトークン（テキスト、オフセット、位置）。フィルター `japanese_dependency` を各モデルで、設定ファイルからも確かめます。各テストはその辞書の feature が必要で、feature がないときは除かれます |
 | `src/stream.rs` | フィルターがまとめたトークン、その後ろのトークン、断片を伴う複合語の位置。捨てたトークンの跡の間隔が残ること |
 | `tests/dependency_pairs.rs` | IPADIC と UniDic での索引のペアのフィールド、`tests/fixtures/japanese_dependency_pair.yml` から作ったペアのトークナイザー、ペアのフィールドに対する `QueryParser`、`japanese_dependency` がないときの panic と、それによる `commit` のエラー |
-| `tests/example_config.rs` | `examples/lindera.yml` が数をどう扱うか。数のトークンと、索引の 三十五本 と 35本 を見つける検索語 |
+| `tests/example_config.rs` | `examples/lindera.yml` のトークナイザー。[共通のファイル](#lindera-sqlite-と-lindera-duckdb-との共通のファイル)にあるテキストのトークンと、クエリで見つかる文書。Tantivy での位置によって決まる、三十五本 と 35本 を見つけるフレーズ |
 | `tests/config_file_env.rs` | `LINDERA_CONFIG_FILE` を使う `LinderaTokenizer::new`。プロセスの環境変数を変えるので、別のファイルにしています。Cargo は `tests/` のファイルごとに別の実行ファイルをビルドします |
 
 辞書が必要なテストは、例と同じく `#[cfg(feature = "...")]` の中にあり、どの feature の組でもすべてのターゲットをビルドできます。
+
+## lindera-sqlite と lindera-duckdb との共通のファイル
+
+lindera-tantivy、[lindera-sqlite](https://github.com/lindera/lindera-sqlite)、[lindera-duckdb](https://github.com/lindera/lindera-duckdb) は、IPADIC 用の同じ設定を持ち、同じテキスト、文書、クエリでテストします。結果が違えば、エンジンの違いか不具合です。
+
+| ファイル | 内容 |
+| --- | --- |
+| `examples/lindera.yml` | 設定。ほかの 2 つでは `resources/lindera.yml` |
+| `resources/shared/tokens.tsv` | テキストと、そのトークン |
+| `resources/shared/documents.tsv` | 検索する文書 |
+| `resources/shared/queries.tsv` | クエリと、そのすべての語を含む文書 |
+
+`tests/example_config.rs` は 4 つのファイルを、`examples/tokenize_with_config.rs` は設定と文書を読みます。位置、フレーズ、スコアはエンジンによって違うので、これらのファイルには入れていません。
+
+これらのファイルは、1 バイトも違わないように、3 つのリポジトリで一緒に変えます。次のコマンドは lindera-duckdb のファイルと比べ、同じなら何も表示しません。
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/lindera/lindera-duckdb/main/resources/lindera.yml | cmp - examples/lindera.yml
+for file in tokens documents queries; do
+  curl -fsSL "https://raw.githubusercontent.com/lindera/lindera-duckdb/main/resources/shared/$file.tsv" | cmp - "resources/shared/$file.tsv"
+done
+```
 
 ## CI
 

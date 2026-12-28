@@ -1,13 +1,17 @@
-//! Tests what the tokenizer of `examples/lindera.yml` makes of numbers.
+//! Tests the tokenizer of `examples/lindera.yml`: its tokens, and what a search finds with it.
+//!
+//! `examples/lindera.yml` and the files of `resources/shared/` are the same in lindera-sqlite
+//! and lindera-duckdb, whose tests read them too. Change them in all three.
 
 #![cfg(feature = "embed-ipadic")]
 
+use std::fs;
 use std::path::PathBuf;
 
 use lindera_tantivy::tokenizer::LinderaTokenizer;
 use tantivy::collector::DocSetCollector;
 use tantivy::query::QueryParser;
-use tantivy::schema::{IndexRecordOption, Schema, TextFieldIndexing, TextOptions};
+use tantivy::schema::{Field, IndexRecordOption, Schema, TextFieldIndexing, TextOptions};
 use tantivy::{Index, doc};
 use tantivy_tokenizer_api::{TokenStream, Tokenizer};
 
@@ -29,42 +33,36 @@ fn token_texts(tokenizer: &mut LinderaTokenizer, text: &str) -> Vec<String> {
     texts
 }
 
-#[test]
-fn test_number_in_kanji_becomes_digits() {
-    let cases: [(&str, &[&str]); 13] = [
-        // With a counter
-        ("三本", &["3", "本"]),
-        ("3本", &["3", "本"]),
-        ("三十五本", &["35", "本"]),
-        ("35本", &["35", "本"]),
-        ("二千二十六年", &["2026", "年"]),
-        ("一万円", &["10000", "円"]),
-        // Without one
-        ("百二十三", &["123"]),
-        // Words of the dictionary, which the same number in digits is not
-        ("一つ", &["一つ"]),
-        ("十二月", &["十二月"]),
-        ("12月", &["12", "月"]),
-        // What the conversion gets wrong, as the user guide says
-        ("二三日", &["23", "日"]),
-        ("万円", &["10000", "円"]),
-        ("十分", &["10", "分"]),
-    ];
-
-    let mut tokenizer = example_tokenizer();
-    // Collect every mismatch, so that a failure shows all the texts that it concerns.
-    let mismatches: Vec<_> = cases
-        .iter()
-        .filter_map(|(text, expected)| {
-            let texts = token_texts(&mut tokenizer, text);
-            (texts != *expected).then(|| format!("{text}: {texts:?}, not {expected:?}"))
+/// Reads the rows of a file of `resources/shared/`, which has `N` columns, without its header.
+///
+/// # Panics
+///
+/// Panics when the file has no rows, or when a line does not have `N` columns, so that a test
+/// does not pass on a file that it cannot read.
+fn shared_rows<const N: usize>(file_name: &str) -> Vec<[String; N]> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("shared")
+        .join(file_name);
+    let content = fs::read_to_string(&path).expect("the shared file should be readable");
+    let rows: Vec<[String; N]> = content
+        .lines()
+        .skip(1)
+        .map(|line| {
+            let columns: Vec<_> = line.split('\t').map(str::to_owned).collect();
+            columns
+                .try_into()
+                .unwrap_or_else(|_| panic!("{file_name}: not {N} columns: {line:?}"))
         })
         .collect();
-    assert!(mismatches.is_empty(), "{mismatches:#?}");
+    assert!(!rows.is_empty(), "{file_name} has no rows");
+    rows
 }
 
-#[test]
-fn test_number_is_found_in_either_form() -> tantivy::Result<()> {
+/// Makes an index of `texts` in the field `body`, with the tokenizer of `examples/lindera.yml`.
+///
+/// The ID of each document is the index of its text in `texts`.
+fn index_texts<'a>(texts: impl IntoIterator<Item = &'a str>) -> tantivy::Result<(Index, Field)> {
     let mut schema_builder = Schema::builder();
     let body = schema_builder.add_text_field(
         "body",
@@ -77,20 +75,80 @@ fn test_number_is_found_in_either_form() -> tantivy::Result<()> {
     let index = Index::create_in_ram(schema_builder.build());
     index.tokenizers().register("lang_ja", example_tokenizer());
 
+    // One thread makes one segment, with the documents in their order.
     let mut index_writer = index.writer_with_num_threads(1, 50_000_000)?;
-    for text in [
+    for text in texts {
+        index_writer.add_document(doc!(body => text))?;
+    }
+    index_writer.commit()?;
+    Ok((index, body))
+}
+
+/// Returns the IDs of the documents that have all the words of `query_str`, in their order.
+fn search_all_words(index: &Index, body: Field, query_str: &str) -> tantivy::Result<Vec<u32>> {
+    let mut query_parser = QueryParser::for_index(index, vec![body]);
+    query_parser.set_conjunction_by_default();
+    let query = query_parser.parse_query(query_str)?;
+    let mut doc_ids: Vec<_> = index
+        .reader()?
+        .searcher()
+        .search(&query, &DocSetCollector)?
+        .into_iter()
+        .map(|address| address.doc_id)
+        .collect();
+    doc_ids.sort_unstable();
+    Ok(doc_ids)
+}
+
+#[test]
+fn test_shared_texts_give_their_tokens() {
+    let mut tokenizer = example_tokenizer();
+    // Collect every mismatch, so that a failure shows all the texts that it concerns.
+    let mismatches: Vec<_> = shared_rows("tokens.tsv")
+        .iter()
+        .filter_map(|[text, tokens, note]| {
+            let texts = token_texts(&mut tokenizer, text);
+            let expected: Vec<_> = tokens.split_whitespace().collect();
+            (texts != expected).then(|| format!("{text}: {texts:?}, not {expected:?} ({note})"))
+        })
+        .collect();
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+}
+
+#[test]
+fn test_shared_queries_find_their_documents() -> tantivy::Result<()> {
+    let documents = shared_rows("documents.tsv");
+    let (index, body) = index_texts(documents.iter().map(|[_, text]| text.as_str()))?;
+
+    let mut mismatches = Vec::new();
+    for [query, expected, note] in shared_rows("queries.tsv") {
+        // In quotation marks, a symbol of a word is not one of the syntax of the query.
+        let words: Vec<_> = query
+            .split_whitespace()
+            .map(|word| format!("\"{word}\""))
+            .collect();
+        let found: Vec<_> = search_all_words(&index, body, &words.join(" "))?
+            .into_iter()
+            .map(|doc_id| documents[doc_id as usize][0].as_str())
+            .collect();
+        let expected: Vec<_> = expected.split_whitespace().collect();
+        if found != expected {
+            mismatches.push(format!("{query}: {found:?}, not {expected:?} ({note})"));
+        }
+    }
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+    Ok(())
+}
+
+#[test]
+fn test_number_is_found_in_either_form() -> tantivy::Result<()> {
+    let (index, body) = index_texts([
         "鉛筆を三十五本買う",
         "鉛筆を35本買う",
         "鉛筆を三本買う",
         "35人が本を読む",
-    ] {
-        index_writer.add_document(doc!(body => text))?;
-    }
-    index_writer.commit()?;
+    ])?;
 
-    let searcher = index.reader()?.searcher();
-    let mut query_parser = QueryParser::for_index(&index, vec![body]);
-    query_parser.set_conjunction_by_default();
     let cases: [(&str, &[u32]); 9] = [
         // A phrase: the number, and the counter at the next position
         ("三十五本", &[0, 1]),
@@ -108,13 +166,7 @@ fn test_number_is_found_in_either_form() -> tantivy::Result<()> {
     ];
     let mut mismatches = Vec::new();
     for (query_str, expected) in cases {
-        let query = query_parser.parse_query(query_str)?;
-        let mut doc_ids: Vec<_> = searcher
-            .search(&query, &DocSetCollector)?
-            .into_iter()
-            .map(|address| address.doc_id)
-            .collect();
-        doc_ids.sort_unstable();
+        let doc_ids = search_all_words(&index, body, query_str)?;
         if doc_ids != expected {
             mismatches.push(format!("{query_str}: {doc_ids:?}, not {expected:?}"));
         }
