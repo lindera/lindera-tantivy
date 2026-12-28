@@ -1,9 +1,12 @@
+# The configuration for Japanese, with IPADIC inside the build. This file and tokens.tsv,
+# documents.tsv and queries.tsv, which have the tokens and the search results that it gives, are the
+# same in lindera-duckdb, lindera-sqlite and lindera-tantivy, so that the three can be compared.
+# Change them in all three.
 segmenter:
   mode: "normal"
   dictionary: "embedded://ipadic"
-  # user_dictionary:
-  #   path: "./resources/ipadic_simple.csv"
-  #   kind: "ipadic"
+  # user_dictionary: "./resources/ipadic_simple.csv"
+  keep_whitespace: false
 
 character_filters:
   - kind: "unicode_normalize"
@@ -19,11 +22,12 @@ character_filters:
         リンデラ: Lindera
 
 token_filters:
-  # japanese_number converts a token only when all of it is a number. So join the characters of
-  # a number first, without its counter: 三十五本 becomes 35 and 本.
+  # `japanese_number` converts a token only when all of it is a number, so the characters of a
+  # number are joined before it, without the counter: 三十五本 and 35本 both become 35 and 本. With
+  # the counter joined too, 三十五本 would stay as it is; with the two filters the other way round,
+  # its characters would be converted one by one.
   - kind: "japanese_compound_word"
     args:
-      kind: "ipadic"
       tags:
         - "名詞,数"
       new_tag: "名詞,数"
@@ -31,39 +35,65 @@ token_filters:
     args:
       tags:
         - "名詞,数"
+  # `japanese_stop_tags` pads each tag to four parts with `*` and compares it with the four
+  # part-of-speech fields of a token exactly, so a tag names a subcategory, not a prefix: `助詞`
+  # alone would match only `助詞,*,*,*`, which no IPADIC entry has. The tags are the keys of the
+  # source of IPADIC for these parts of speech, but 記号,アルファベット, which stays: after the NFKC
+  # normalization it holds the Greek letters, such as α and β.
   - kind: "japanese_stop_tags"
     args:
       tags:
         - "接続詞"
-        - "助詞"
-        - "助詞,格助詞"
         - "助詞,格助詞,一般"
         - "助詞,格助詞,引用"
         - "助詞,格助詞,連語"
         - "助詞,係助詞"
         - "助詞,副助詞"
-        - "助詞,間投助詞"
         - "助詞,並立助詞"
+        - "助詞,接続助詞"
         - "助詞,終助詞"
         - "助詞,副助詞／並立助詞／終助詞"
         - "助詞,連体化"
         - "助詞,副詞化"
         - "助詞,特殊"
         - "助動詞"
-        - "記号"
         - "記号,一般"
         - "記号,読点"
         - "記号,句点"
         - "記号,空白"
+        - "記号,括弧開"
         - "記号,括弧閉"
         - "その他,間投"
         - "フィラー"
-        - "非言語音"
   - kind: "japanese_katakana_stem"
     args:
       min: 3
   - kind: "remove_diacritical_mark"
     args:
       japanese: false
+  # lindera and LINDERA find Linderaを使う.
   - kind: "lowercase"
     args: {}
+  # IPADIC tags the ASCII symbols, and so the full-width ones that NFKC makes ASCII ones of, as
+  # 名詞,サ変接続, the part of speech of words such as 検索, so no stop tag drops them alone.
+  # `mapping` empties their tokens, those of several in a row such as !? too, and `length` drops the
+  # empty ones. The symbols after the ASCII ones are those that the stop tags drop when they are
+  # alone, but that are one token with an ASCII symbol beside them, such as the 。 of （笑）。. Both
+  # come after `japanese_compound_word`, for which a symbol keeps two numbers apart: 3.5本 is 3, 5
+  # and 本.
+  - kind: "mapping"
+    args:
+      mapping: {
+        "!": "", "\"": "", "#": "", "$": "", "%": "", "&": "", "'": "", "(": "",
+        ")": "", "*": "", "+": "", ",": "", "-": "", ".": "", "/": "", ":": "",
+        ";": "", "<": "", "=": "", ">": "", "?": "", "@": "", "[": "", "\\": "",
+        "]": "", "^": "", "_": "", "`": "", "{": "", "|": "", "}": "", "~": "",
+        "£": "", "‐": "", "―": "", "‖": "", "‘": "", "’": "", "“": "", "”": "",
+        "′": "", "※": "", "←": "", "↑": "", "→": "", "↓": "", "−": "", "■": "",
+        "□": "", "▲": "", "△": "", "▼": "", "▽": "", "◆": "", "◇": "", "○": "",
+        "◎": "", "●": "", "★": "", "☆": "", "、": "", "。": "", "〃": "", "〈": "",
+        "〉": "", "《": "", "》": "", "「": "", "」": "", "『": "", "』": "", "【": "",
+        "】": "", "〒": "", "〓": "", "〔": "", "〕": "", "〜": ""}
+  - kind: "length"
+    args:
+      min: 1

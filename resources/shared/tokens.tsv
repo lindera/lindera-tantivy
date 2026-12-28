@@ -1,0 +1,161 @@
+text	tokens	note
+彼は「本を読んだ」と言った。	彼 本 読ん 言っ	Particles, auxiliary verbs, brackets and punctuation are dropped
+雨なので傘を差して出かけたけれど、すぐ止んだ。	雨 傘 差し 出かけ すぐ 止ん	Conjunctive particles are dropped: ので, て, けれど
+ホテルは高いが、朝食は安い。	ホテル 高い 朝食 安い	The conjunctive particle が is dropped
+ビタミンＣとβカロテンを摂る。	ビタミン c β カロテン 摂る	A Greek letter stays
+Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。	lindera 形態素 解析 エンジン ユーザ 辞書 利用 可能	Full-width letters and half-width kana are normalized, and a long vowel mark at the end of a word is dropped
+人々が集まる	人人 集まる	An iteration mark is replaced with the character it repeats
+リンデラを使う	lindera 使う	The character filter `mapping` replaces リンデラ with Lindera
+caféに行く	cafe 行く	A diacritical mark of a Latin letter is removed
+三本	3 本	A number in kanji becomes Arabic numerals, apart from its counter
+3本	3 本	The same tokens as 三本
+三十五本	35 本	A number of several characters
+35本	35 本	The same tokens as 三十五本
+二千二十六年	2026 年	A year
+一万円	10000 円	An amount
+百二十三	123	A number without a counter
+一つ	一つ	A word of IPADIC that is not a number stays
+十二月	十二月	A month in kanji is a word of IPADIC and stays
+12月	12 月	Limit: not the token of 十二月
+三月	三月	A month in kanji is a word of IPADIC and stays
+3月	3 月	Limit: not the token of 三月
+二三日	23 日	Limit: two or three days, read as 23
+万円	10000 円	Limit: a unit without a number, read as 10000
+十分	10 分	Limit: read as ten minutes when it is alone
+十分な説明	十分 説明	Enough, not a number
+Linderaを使う	lindera 使う	The case is lowered
+ＬＩＮＤＥＲＡを使う	lindera 使う	The same tokens as Linderaを使う
+東京,大阪	東京 大阪	An ASCII symbol is dropped
+東京，大阪	東京 大阪	The normalization makes an ASCII symbol of a full-width one
+検索？	検索	A full-width symbol at the end
+本当！？	本当	Symbols in a row
+面白い（笑）。	面白い 笑	Brackets and the 。 beside one
+そうか……。	そう	The normalization makes ...... of ……
+3.5本	3 5 本	A symbol keeps the numbers beside it apart
+1,200円	1 200 円	Limit: a separator splits a number
+C++を学ぶ	c 学ぶ	Limit: the same tokens as Cを学ぶ
+Tシャツ	tシャツ	A word of IPADIC
+tシャツ	t シャツ	Limit: IPADIC has Tシャツ only, and the case is lowered after the text is split
+東京!大阪	東京 大阪	Each ASCII symbol
+東京"大阪	東京 大阪	Each ASCII symbol
+東京#大阪	東京 大阪	Each ASCII symbol
+東京$大阪	東京 大阪	Each ASCII symbol
+東京%大阪	東京 大阪	Each ASCII symbol
+東京&大阪	東京 大阪	Each ASCII symbol
+東京'大阪	東京 大阪	Each ASCII symbol
+東京(大阪	東京 大阪	Each ASCII symbol
+東京)大阪	東京 大阪	Each ASCII symbol
+東京*大阪	東京 大阪	Each ASCII symbol
+東京+大阪	東京 大阪	Each ASCII symbol
+東京-大阪	東京 大阪	Each ASCII symbol
+東京.大阪	東京 大阪	Each ASCII symbol
+東京/大阪	東京 大阪	Each ASCII symbol
+東京:大阪	東京 大阪	Each ASCII symbol
+東京;大阪	東京 大阪	Each ASCII symbol
+東京<大阪	東京 大阪	Each ASCII symbol
+東京=大阪	東京 大阪	Each ASCII symbol
+東京>大阪	東京 大阪	Each ASCII symbol
+東京?大阪	東京 大阪	Each ASCII symbol
+東京@大阪	東京 大阪	Each ASCII symbol
+東京[大阪	東京 大阪	Each ASCII symbol
+東京\大阪	東京 大阪	Each ASCII symbol
+東京]大阪	東京 大阪	Each ASCII symbol
+東京^大阪	東京 大阪	Each ASCII symbol
+東京_大阪	東京 大阪	Each ASCII symbol
+東京`大阪	東京 大阪	Each ASCII symbol
+東京{大阪	東京 大阪	Each ASCII symbol
+東京|大阪	東京 大阪	Each ASCII symbol
+東京}大阪	東京 大阪	Each ASCII symbol
+東京~大阪	東京 大阪	Each ASCII symbol
+東京!£大阪	東京 大阪	Each other symbol after an ASCII one
+東京£!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!‐大阪	東京 大阪	Each other symbol after an ASCII one
+東京‐!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!―大阪	東京 大阪	Each other symbol after an ASCII one
+東京―!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!‖大阪	東京 大阪	Each other symbol after an ASCII one
+東京‖!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!‘大阪	東京 大阪	Each other symbol after an ASCII one
+東京‘!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!’大阪	東京 大阪	Each other symbol after an ASCII one
+東京’!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!“大阪	東京 大阪	Each other symbol after an ASCII one
+東京“!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!”大阪	東京 大阪	Each other symbol after an ASCII one
+東京”!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!′大阪	東京 大阪	Each other symbol after an ASCII one
+東京′!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!※大阪	東京 大阪	Each other symbol after an ASCII one
+東京※!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!←大阪	東京 大阪	Each other symbol after an ASCII one
+東京←!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!↑大阪	東京 大阪	Each other symbol after an ASCII one
+東京↑!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!→大阪	東京 大阪	Each other symbol after an ASCII one
+東京→!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!↓大阪	東京 大阪	Each other symbol after an ASCII one
+東京↓!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!−大阪	東京 大阪	Each other symbol after an ASCII one
+東京−!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!■大阪	東京 大阪	Each other symbol after an ASCII one
+東京■!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!□大阪	東京 大阪	Each other symbol after an ASCII one
+東京□!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!▲大阪	東京 大阪	Each other symbol after an ASCII one
+東京▲!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!△大阪	東京 大阪	Each other symbol after an ASCII one
+東京△!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!▼大阪	東京 大阪	Each other symbol after an ASCII one
+東京▼!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!▽大阪	東京 大阪	Each other symbol after an ASCII one
+東京▽!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!◆大阪	東京 大阪	Each other symbol after an ASCII one
+東京◆!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!◇大阪	東京 大阪	Each other symbol after an ASCII one
+東京◇!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!○大阪	東京 大阪	Each other symbol after an ASCII one
+東京○!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!◎大阪	東京 大阪	Each other symbol after an ASCII one
+東京◎!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!●大阪	東京 大阪	Each other symbol after an ASCII one
+東京●!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!★大阪	東京 大阪	Each other symbol after an ASCII one
+東京★!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!☆大阪	東京 大阪	Each other symbol after an ASCII one
+東京☆!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!、大阪	東京 大阪	Each other symbol after an ASCII one
+東京、!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!。大阪	東京 大阪	Each other symbol after an ASCII one
+東京。!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〃大阪	東京 大阪	Each other symbol after an ASCII one
+東京〃!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〈大阪	東京 大阪	Each other symbol after an ASCII one
+東京〈!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〉大阪	東京 大阪	Each other symbol after an ASCII one
+東京〉!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!《大阪	東京 大阪	Each other symbol after an ASCII one
+東京《!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!》大阪	東京 大阪	Each other symbol after an ASCII one
+東京》!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!「大阪	東京 大阪	Each other symbol after an ASCII one
+東京「!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!」大阪	東京 大阪	Each other symbol after an ASCII one
+東京」!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!『大阪	東京 大阪	Each other symbol after an ASCII one
+東京『!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!』大阪	東京 大阪	Each other symbol after an ASCII one
+東京』!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!【大阪	東京 大阪	Each other symbol after an ASCII one
+東京【!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!】大阪	東京 大阪	Each other symbol after an ASCII one
+東京】!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〒大阪	東京 大阪	Each other symbol after an ASCII one
+東京〒!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〓大阪	東京 大阪	Each other symbol after an ASCII one
+東京〓!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〔大阪	東京 大阪	Each other symbol after an ASCII one
+東京〔!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〕大阪	東京 大阪	Each other symbol after an ASCII one
+東京〕!大阪	東京 大阪	Each other symbol before an ASCII one
+東京!〜大阪	東京 大阪	Each other symbol after an ASCII one
+東京〜!大阪	東京 大阪	Each other symbol before an ASCII one

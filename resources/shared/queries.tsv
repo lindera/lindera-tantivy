@@ -1,0 +1,16 @@
+query	documents	note
+東京 限定	2	Two words
+東京	2 3	A word
+空港	2 3	Not document 1: 関西国際空港 is one word
+国際空港	2	Two tokens
+全文検索	4	Two tokens
+三十五本	5 6	A number in kanji finds the same number in Arabic numerals
+35本	5 6	A number in Arabic numerals finds the same number in kanji
+35	5 6	A number without its counter
+lindera	7	Lower case
+LINDERA	7	Upper case
+Ｌｉｎｄｅｒａ	7	Full-width letters
+（笑）。	9	The symbols are dropped: not every document with a 。
+東京,大阪		Two words that no document has together, not the documents with a symbol
+,		No token
+十分		Limit: read as ten minutes, and not found in 十分な説明
