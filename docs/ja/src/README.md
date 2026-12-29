@@ -19,7 +19,7 @@ Lindera のトークンフィルター `japanese_dependency` と `japanese_depen
 | | 対応するもの |
 | --- | --- |
 | Tantivy | 0.27 |
-| Lindera | 7.4 |
+| Lindera | 7.5 |
 | Rust | CI でテストしている stable、beta、nightly |
 | 辞書 | 日本語は IPADIC、IPADIC NEologd、UniDic、UniDic CWJ、UniDic CSJ、JUMAN、SudachiDict。韓国語は ko-dic。中国語は CC-CEDICT と Jieba。バイナリに組み込むか、ディレクトリから読み込みます |
 

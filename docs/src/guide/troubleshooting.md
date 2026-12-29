@@ -14,9 +14,16 @@ Put `japanese_dependency` before `japanese_dependency_pair`, as [Search with Dep
 
 ## A phrase no longer finds a text after an update
 
-Up to version 7.4.2, a token that a filter joined from others, as `japanese_compound_word` does, kept all of their positions. It now has one, and the next token is at the next position (see [Architecture](../development/architecture.md#from-a-text-to-the-tokens-of-tantivy)). An index that an earlier version made has the old positions, so a phrase that goes on after a joined token does not find its texts: make the index again. The same goes for a compound that `korean_decompound` kept in its mode `mixed`, when a filter after it dropped all the fragments of the compound. Any other index stays as it is.
+Up to version 7.4.2, a token that a filter joined from others, as `japanese_compound_word` does, kept all of their positions. It now has one, and the next token is at the next position (see [Architecture](../development/architecture.md#from-a-text-to-the-tokens-of-tantivy)). An index that an earlier version made has the old positions, so a phrase that goes on after a joined token does not find its texts: make the index again. The same goes for a compound that `korean_decompound` kept in its mode `mixed`, when a filter after it dropped all the fragments of the compound.
 
 An index made with `examples/lindera.yml` of an earlier version has to be made again too, when the program takes the new file: the tokens of the numbers have changed, and the opening brackets, the particles that join clauses, such as て, and the ASCII symbols are no longer tokens.
+
+Lindera 7.5.0 changes the tokens of two more kinds of index, which have to be made again as well:
+
+- An index made with SudachiDict. The dictionary is a newer release, which adds and removes words: 防災庁 is one token, and was 防災 and 庁.
+- An index made with the filter `lowercase` or `uppercase` from texts with titlecase letters, which hold an uppercase and a lowercase letter in one character. `lowercase` left ǅungla as it was, and gives ǆungla now.
+
+Any other index stays as it is.
 
 ## The link fails with "relocation R_X86_64_PC32 out of range"
 

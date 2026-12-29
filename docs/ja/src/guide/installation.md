@@ -4,8 +4,8 @@ lindera-tantivy は [crates.io](https://crates.io/crates/lindera-tantivy) の cr
 
 ```toml
 [dependencies]
-lindera = "7.4.2"
-lindera-tantivy = { version = "7.4.2", features = ["embed-ipadic"] }
+lindera = "7.5.0"
+lindera-tantivy = { version = "7.5.0", features = ["embed-ipadic"] }
 tantivy = "0.27.0"
 ```
 

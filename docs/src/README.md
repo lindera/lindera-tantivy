@@ -19,7 +19,7 @@ With the token filters `japanese_dependency` and `japanese_dependency_pair` of L
 | | Supported |
 | --- | --- |
 | Tantivy | 0.27 |
-| Lindera | 7.4 |
+| Lindera | 7.5 |
 | Rust | Stable, beta, and nightly, which CI tests |
 | Dictionaries | IPADIC, IPADIC NEologd, UniDic, UniDic CWJ, UniDic CSJ, JUMAN, and SudachiDict for Japanese, ko-dic for Korean, CC-CEDICT and Jieba for Chinese, embedded in the binary or loaded from a directory |
 

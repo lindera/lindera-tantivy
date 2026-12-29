@@ -73,4 +73,4 @@ Search Result:
 
 A user dictionary adds words that the dictionary does not have. `user_dictionary` under `segmenter` is the path of its file, as `examples/lindera.yml` has it in a comment. A relative path starts from the working directory of the program. The [user dictionary of Lindera](https://lindera.github.io/lindera/concepts/user_dictionary.html) describes the format of the file.
 
-The path has to be a string. Lindera ignores a mapping with `path` and `kind`, which the comment showed up to version 7.4.2, without an error.
+The path has to be a string. Lindera ignores a mapping with `path` and `kind`, which the comment showed up to version 7.4.2, and writes a warning to the standard error. In Lindera 8.0.0 it will be an error.

@@ -1,6 +1,6 @@
 # リリース
 
-lindera-tantivy の版の番号は、依存する Lindera の版の番号と同じです。lindera-tantivy 7.4.2 は lindera 7.4.2 に依存します。
+lindera-tantivy の版の番号は、依存する Lindera の版の番号と同じです。lindera-tantivy 7.5.0 は lindera 7.5.0 に依存します。
 
 ## 版を書く場所
 
@@ -12,8 +12,9 @@ lindera-tantivy の版の番号は、依存する Lindera の版の番号と同�
 | `src/lib.rs` | 同じ（crate のドキュメントの中） |
 | `eval/Cargo.toml`、`examples/wikinews/Cargo.toml` | `lindera` の要求 |
 | `examples/wikinews/README.md` | `index` がダウンロードする辞書とモデルの配布物の名前。Lindera の版を含みます |
+| `docs/src/README.md`、`docs/ja/src/README.md` | Lindera の版。7.5 のように、最後の番号を除いて書きます |
 
-`eval/` と `examples/wikinews/` は crate にパスで依存し、リリースしません。前の版の番号で `git grep -n 7.4.2` を流すと、これらの場所が見つかります。[重みの計測](../guide/measuring_weights.md)のように、結果をその版で測ったと書いている所は、測り直さない限り版を変えません。[トラブルシューティング](../guide/troubleshooting.md)のように、以前の動作がどの版までかを書いている所も変えません。
+`eval/` と `examples/wikinews/` は crate にパスで依存し、リリースしません。前の版の番号で `git grep -n 7.5.0` を流すと、7.5 とだけ書いている 2 つのファイルを除き、これらの場所が見つかります。[重みの計測](../guide/measuring_weights.md)のように、結果をその版で測ったと書いている所は、測り直さない限り版を変えません。[トラブルシューティング](../guide/troubleshooting.md)のように、以前の動作がどの版までかを書いている所も変えません。
 
 ## リリースの手順
 

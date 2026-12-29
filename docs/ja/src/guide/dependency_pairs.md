@@ -243,7 +243,7 @@ Q3 頭痛を治す薬
 - ペアは検索語のほかの単語を必要としません。犬のない A7「猫が人を噛んだ」は、OR + pairs で、すべての単語を持つ A6 を抜きます。
 - ペアが文書をどこまで動かすかは、単語のスコアの高さで決まり、それは検索エンジンと文書で変わります。ここの重みは、Tantivy で JQaRA を使って測ったものです。lindera-sqlite は、FTS5 で JQaRA を使って測った重みとして、ペア A に 1、ペア B に 0.05 を足します。その重みでは、犬のない A7 は A6 の下にとどまります。
 - 同じ意味の別の単語は一致しません。B4 の近くは近いではなく、C6 の効くは治すではありません。これらを見つけるのは、OR と、ペアのない OR + pairs だけです。
-- 解析はいつも正しいわけではありません。形態素からの解析で、IPADIC 用のモデルが正しい係り先を返す文節は 84.72%〜86.11% です（[Lindera の係り受け解析のドキュメント](https://github.com/lindera/lindera/blob/v7.4.2/docs/src/lindera-dependency/parsing.md#accuracy)の「Accuracy」の節）。
+- 解析はいつも正しいわけではありません。形態素からの解析で、IPADIC 用のモデルが正しい係り先を返す文節は 84.72%〜86.11% です（[Lindera の係り受け解析のドキュメント](https://github.com/lindera/lindera/blob/v7.5.0/docs/src/lindera-dependency/parsing.md#accuracy)の「Accuracy」の節）。
 
 ## UniDic での実行
 
@@ -267,4 +267,4 @@ cargo run --example dependency_pairs --features embed-unidic,embed-dependency-un
       8.  1.28  A8 犬が吠えた。
 ```
 
-形態素からの解析で、`unidic` 用のモデルが正しい係り先を返す文節は 84.81%〜86.00% で、IPADIC 用のモデルとほぼ同じです（[Lindera の係り受け解析のドキュメント](https://github.com/lindera/lindera/blob/v7.4.2/docs/src/lindera-dependency/parsing.md#with-unidic)の「With UniDic」の節）。UniDic CWJ と UniDic CSJ は UniDic と同じ列を持つので、同じコードで動くはずですが、例はこれらを受け付けず、試してもいません。配布物は 744 MB と 758 MB あります。
+形態素からの解析で、`unidic` 用のモデルが正しい係り先を返す文節は 84.81%〜86.00% で、IPADIC 用のモデルとほぼ同じです（[Lindera の係り受け解析のドキュメント](https://github.com/lindera/lindera/blob/v7.5.0/docs/src/lindera-dependency/parsing.md#with-unidic)の「With UniDic」の節）。UniDic CWJ と UniDic CSJ は UniDic と同じ列を持つので、同じコードで動くはずですが、例はこれらを受け付けず、試してもいません。配布物は 744 MB と 758 MB あります。

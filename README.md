@@ -25,8 +25,8 @@ Add the crate with the feature of the dictionary to embed, IPADIC here:
 
 ```toml
 [dependencies]
-lindera = "7.4.2"
-lindera-tantivy = { version = "7.4.2", features = ["embed-ipadic"] }
+lindera = "7.5.0"
+lindera-tantivy = { version = "7.5.0", features = ["embed-ipadic"] }
 tantivy = "0.27.0"
 ```
 
