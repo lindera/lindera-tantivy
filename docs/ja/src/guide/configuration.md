@@ -73,4 +73,4 @@ Search Result:
 
 ユーザー辞書は、辞書にない単語を追加します。`segmenter` の下の `user_dictionary` に、`examples/lindera.yml` のコメントのように、ファイルのパスを書きます。相対パスは、プログラムの作業ディレクトリが基準になります。ファイルの書式は [Lindera のユーザー辞書](https://lindera.github.io/lindera/concepts/user_dictionary.html)のページにあります。
 
-パスは文字列で書きます。バージョン 7.4.2 までのコメントにあった、`path` と `kind` を並べる書き方は、エラーを出さずに無視されます。
+パスは文字列で書きます。バージョン 7.4.2 までのコメントにあった、`path` と `kind` を並べる書き方は無視され、標準エラーに警告が出ます。Lindera 8.0.0 ではエラーになります。
