@@ -33,6 +33,51 @@
 
 `new` は、環境変数 `LINDERA_CONFIG_FILE` にパスが入った設定ファイルを読みます。プログラムを変えずに設定ファイルを差し替えられます。`LINDERA_CONFIG_FILE` がないときは、変数の以前の名前 `LINDERA_CONFIG_PATH` を読み、標準エラー出力に警告を書きます。Lindera 8.0.0 では `LINDERA_CONFIG_PATH` を読まなくなります。どちらもないときは、`new` はエラーを返します。
 
+## Tantivy のフィルターを加える
+
+[`TextAnalyzer`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.TextAnalyzer.html) は、トークナイザーの後ろにフィルターをつなぐ Tantivy の型です。`TextAnalyzer::builder` には、3 つのどの方法で作った `LinderaTokenizer` も渡せます。[`examples/tokenize.rs`](https://github.com/lindera/lindera-tantivy/blob/main/examples/tokenize.rs) は、フィルター [`LowerCaser`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.LowerCaser.html) をつないだ `TextAnalyzer` を作り、テキストの各トークンを、オフセット（バイト単位）と位置とともに表示します。
+
+```rust
+{{#include ../../../../examples/tokenize.rs:example}}
+```
+
+1 つ目の引数は辞書で、ここではバイナリに組み込んだ IPADIC です。ビルド済みの辞書のディレクトリも指定でき、その場合は feature が要りません。
+
+```shell
+cargo run --example tokenize --features embed-ipadic -- embedded://ipadic
+```
+
+<!-- markdownlint-disable MD010 -->
+
+```text
+関西国際空港	0-18	0
+限定	18-24	1
+トートバッグ	24-42	2
+```
+
+<!-- markdownlint-enable MD010 -->
+
+2 つ目の引数で、テキストを指定できます。
+
+```shell
+cargo run --example tokenize --features embed-ipadic -- embedded://ipadic Tantivyで東京を検索する
+```
+
+<!-- markdownlint-disable MD010 -->
+
+```text
+tantivy	0-7	0
+で	7-10	1
+東京	10-16	2
+を	16-19	3
+検索	19-25	4
+する	25-31	5
+```
+
+<!-- markdownlint-enable MD010 -->
+
+`LowerCaser` によって、Tantivy は tantivy になります。Tantivy のフィルターは、Lindera のフィルターの後に働きます。Tantivy のトークンは品詞を持たないので、助詞を捨てるフィルターのように品詞を見るものは、Lindera のフィルターとして `append_token_filter` か設定ファイルで追加します。
+
 ## 索引での使い方
 
 トークナイザーは、名前を付けて登録します。クイックスタートでは次のように登録し、テキストのフィールドのオプションでその名前を指定しています。
