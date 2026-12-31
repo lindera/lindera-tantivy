@@ -33,6 +33,51 @@ The [filters of Lindera](https://lindera.github.io/lindera/lindera-analysis/filt
 
 `new` reads the configuration file whose path is in the environment variable `LINDERA_CONFIG_FILE`, so that the file can change without a change of the program. When `LINDERA_CONFIG_FILE` is not set, Lindera reads the former name of the variable, `LINDERA_CONFIG_PATH`, and writes a warning to standard error. Lindera 8.0.0 will stop reading `LINDERA_CONFIG_PATH`. When neither is set, `new` returns an error.
 
+## With the filters of Tantivy
+
+[`TextAnalyzer`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.TextAnalyzer.html) is the type of Tantivy that puts filters after a tokenizer. `TextAnalyzer::builder` takes a `LinderaTokenizer`, made in any of the three ways. [`examples/tokenize.rs`](https://github.com/lindera/lindera-tantivy/blob/main/examples/tokenize.rs) builds one with the filter [`LowerCaser`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.LowerCaser.html), and prints each token of a text with its offsets, in bytes, and its position:
+
+```rust
+{{#include ../../../examples/tokenize.rs:example}}
+```
+
+The first argument is the dictionary, IPADIC embedded in the binary here. It can be the directory of a built dictionary too, which needs no feature:
+
+```shell
+cargo run --example tokenize --features embed-ipadic -- embedded://ipadic
+```
+
+<!-- markdownlint-disable MD010 -->
+
+```text
+関西国際空港	0-18	0
+限定	18-24	1
+トートバッグ	24-42	2
+```
+
+<!-- markdownlint-enable MD010 -->
+
+A second argument is the text:
+
+```shell
+cargo run --example tokenize --features embed-ipadic -- embedded://ipadic Tantivyで東京を検索する
+```
+
+<!-- markdownlint-disable MD010 -->
+
+```text
+tantivy	0-7	0
+で	7-10	1
+東京	10-16	2
+を	16-19	3
+検索	19-25	4
+する	25-31	5
+```
+
+<!-- markdownlint-enable MD010 -->
+
+`LowerCaser` turns Tantivy into tantivy. The filters of Tantivy run after those of Lindera. A token of Tantivy has no part of speech, so a filter that reads it, such as one that drops the particles, has to be a filter of Lindera, added with `append_token_filter` or named in the configuration file.
+
 ## In an index
 
 A tokenizer is registered under a name, which the options of a field of text name, as in the Quick Start:
