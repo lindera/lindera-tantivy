@@ -35,7 +35,7 @@
 
 ## Tantivy のフィルターを加える
 
-[`TextAnalyzer`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.TextAnalyzer.html) は、トークナイザーの後ろにフィルターをつなぐ Tantivy の型です。`TextAnalyzer::builder` には、3 つのどの方法で作った `LinderaTokenizer` も渡せます。[`examples/tokenize.rs`](https://github.com/lindera/lindera-tantivy/blob/main/examples/tokenize.rs) は、フィルター [`LowerCaser`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.LowerCaser.html) をつないだ `TextAnalyzer` を作り、テキストの各トークンを、オフセット（バイト単位）と位置とともに表示します。
+[`TextAnalyzer`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.TextAnalyzer.html) は、トークナイザーの後ろにフィルターをつなぐ Tantivy の型です。`TextAnalyzer::builder` には、3 つのどの方法で作った `LinderaTokenizer` も渡せます。[`examples/tokenize.rs`](https://github.com/lindera/lindera-tantivy/blob/main/examples/tokenize.rs) は、トークナイザーに Lindera のトークンフィルターを 2 つ（[`JapaneseBaseFormTokenFilter`](https://docs.rs/lindera/latest/lindera/analysis/token_filter/japanese_base_form/struct.JapaneseBaseFormTokenFilter.html) と [`JapaneseStopTagsTokenFilter`](https://docs.rs/lindera/latest/lindera/analysis/token_filter/japanese_stop_tags/struct.JapaneseStopTagsTokenFilter.html)）追加し、Tantivy のフィルター [`LowerCaser`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.LowerCaser.html) をつないだ `TextAnalyzer` を作り、テキストの各トークンを、オフセット（バイト単位）と位置とともに表示します。
 
 ```rust
 {{#include ../../../../examples/tokenize.rs:example}}
@@ -57,26 +57,26 @@ cargo run --example tokenize --features embed-ipadic -- embedded://ipadic
 
 <!-- markdownlint-enable MD010 -->
 
-2 つ目の引数で、テキストを指定できます。
+これらは名詞なので、フィルターを通しても変わりません。2 つ目の引数で、別のテキストを指定できます。
 
 ```shell
-cargo run --example tokenize --features embed-ipadic -- embedded://ipadic Tantivyで東京を検索する
+cargo run --example tokenize --features embed-ipadic -- embedded://ipadic Tantivyで東京を検索した
 ```
 
 <!-- markdownlint-disable MD010 -->
 
 ```text
 tantivy	0-7	0
-で	7-10	1
 東京	10-16	2
-を	16-19	3
 検索	19-25	4
-する	25-31	5
+する	25-28	5
 ```
 
 <!-- markdownlint-enable MD010 -->
 
-`LowerCaser` によって、Tantivy は tantivy になります。Tantivy のフィルターは、Lindera のフィルターの後に働きます。Tantivy のトークンは品詞を持たないので、助詞を捨てるフィルターのように品詞を見るものは、Lindera のフィルターとして `append_token_filter` か設定ファイルで追加します。
+先に働くのは Lindera のフィルターです。`JapaneseBaseFormTokenFilter` は「し」を基本形の「する」に変えます。`JapaneseStopTagsTokenFilter` は助詞の「で」「を」と助動詞の「た」を捨て、その位置は空いたままになります。Tantivy のフィルターはその後に働き、`LowerCaser` が Tantivy を tantivy に変えます。Tantivy のトークンは品詞も基本形も持たないので、これらを見るフィルターは、Lindera のフィルターとして `append_token_filter` か設定ファイルで追加します。
+
+例で指定している品詞は IPADIC のものの一部で、辞書が違えば品詞の書き方も違います。検索向けの、より長い一覧は[設定ファイル](configuration.md)にあります。
 
 ## 索引での使い方
 

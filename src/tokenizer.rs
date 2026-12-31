@@ -225,7 +225,7 @@ impl LinderaTokenizer {
     ///
     /// // Add a character filter
     /// let char_filter = JapaneseIterationMarkCharacterFilter::new(true, true);
-    /// tokenizer.append_character_filter(char_filter);
+    /// tokenizer.append_character_filter(char_filter.into());
     /// # Ok(())
     /// # }
     /// ```
@@ -271,7 +271,7 @@ impl LinderaTokenizer {
     /// let mut tags = HashSet::new();
     /// tags.insert("接続詞".to_string());
     /// let token_filter = JapaneseStopTagsTokenFilter::new(tags);
-    /// tokenizer.append_token_filter(token_filter);
+    /// tokenizer.append_token_filter(token_filter.into());
     /// # Ok(())
     /// # }
     /// ```

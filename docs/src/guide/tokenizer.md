@@ -35,7 +35,7 @@ The [filters of Lindera](https://lindera.github.io/lindera/lindera-analysis/filt
 
 ## With the filters of Tantivy
 
-[`TextAnalyzer`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.TextAnalyzer.html) is the type of Tantivy that puts filters after a tokenizer. `TextAnalyzer::builder` takes a `LinderaTokenizer`, made in any of the three ways. [`examples/tokenize.rs`](https://github.com/lindera/lindera-tantivy/blob/main/examples/tokenize.rs) builds one with the filter [`LowerCaser`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.LowerCaser.html), and prints each token of a text with its offsets, in bytes, and its position:
+[`TextAnalyzer`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.TextAnalyzer.html) is the type of Tantivy that puts filters after a tokenizer. `TextAnalyzer::builder` takes a `LinderaTokenizer`, made in any of the three ways. [`examples/tokenize.rs`](https://github.com/lindera/lindera-tantivy/blob/main/examples/tokenize.rs) adds two token filters of Lindera to a tokenizer, [`JapaneseBaseFormTokenFilter`](https://docs.rs/lindera/latest/lindera/analysis/token_filter/japanese_base_form/struct.JapaneseBaseFormTokenFilter.html) and [`JapaneseStopTagsTokenFilter`](https://docs.rs/lindera/latest/lindera/analysis/token_filter/japanese_stop_tags/struct.JapaneseStopTagsTokenFilter.html), builds an analyzer of it with the filter [`LowerCaser`](https://docs.rs/tantivy/latest/tantivy/tokenizer/struct.LowerCaser.html) of Tantivy, and prints each token of a text with its offsets, in bytes, and its position:
 
 ```rust
 {{#include ../../../examples/tokenize.rs:example}}
@@ -57,26 +57,26 @@ cargo run --example tokenize --features embed-ipadic -- embedded://ipadic
 
 <!-- markdownlint-enable MD010 -->
 
-A second argument is the text:
+These are nouns, which the filters leave as they are. A second argument is another text:
 
 ```shell
-cargo run --example tokenize --features embed-ipadic -- embedded://ipadic Tantivyで東京を検索する
+cargo run --example tokenize --features embed-ipadic -- embedded://ipadic Tantivyで東京を検索した
 ```
 
 <!-- markdownlint-disable MD010 -->
 
 ```text
 tantivy	0-7	0
-で	7-10	1
 東京	10-16	2
-を	16-19	3
 検索	19-25	4
-する	25-31	5
+する	25-28	5
 ```
 
 <!-- markdownlint-enable MD010 -->
 
-`LowerCaser` turns Tantivy into tantivy. The filters of Tantivy run after those of Lindera. A token of Tantivy has no part of speech, so a filter that reads it, such as one that drops the particles, has to be a filter of Lindera, added with `append_token_filter` or named in the configuration file.
+The filters of Lindera run first. `JapaneseBaseFormTokenFilter` turns し into する, its base form, and `JapaneseStopTagsTokenFilter` drops the particles で and を and the auxiliary verb た, and leaves their positions empty. The filters of Tantivy run after them: `LowerCaser` turns Tantivy into tantivy. A token of Tantivy has neither a part of speech nor a base form, so a filter that reads them has to be a filter of Lindera, added with `append_token_filter` or named in the configuration file.
+
+The tags of the example are a few of those of IPADIC, and another dictionary has other tags. [Configuration File](configuration.md) has a longer list, for a search.
 
 ## In an index
 
