@@ -39,7 +39,7 @@ use crate::stream::{LinderaTokenStream, give_joined_tokens_one_position};
 ///
 /// ## Creating from a Segmenter
 ///
-/// ```rust,ignore
+/// ```rust,no_run
 /// use lindera::dictionary::load_dictionary;
 /// use lindera::mode::Mode;
 /// use lindera::segmenter::Segmenter;
@@ -166,7 +166,7 @@ impl LinderaTokenizer {
     ///
     /// # Examples
     ///
-    /// ```rust,ignore
+    /// ```rust,no_run
     /// use lindera::dictionary::load_dictionary;
     /// use lindera::mode::Mode;
     /// use lindera::segmenter::Segmenter;
@@ -210,7 +210,7 @@ impl LinderaTokenizer {
     ///
     /// # Examples
     ///
-    /// ```rust,ignore
+    /// ```rust,no_run
     /// use lindera::analysis::character_filter::japanese_iteration_mark::JapaneseIterationMarkCharacterFilter;
     /// use lindera::dictionary::load_dictionary;
     /// use lindera::mode::Mode;
@@ -253,7 +253,7 @@ impl LinderaTokenizer {
     ///
     /// # Examples
     ///
-    /// ```rust,ignore
+    /// ```rust,no_run
     /// use std::collections::HashSet;
     /// use lindera::analysis::token_filter::japanese_stop_tags::JapaneseStopTagsTokenFilter;
     /// use lindera::dictionary::load_dictionary;

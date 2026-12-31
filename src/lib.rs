@@ -66,7 +66,7 @@
 //! tantivy = "0.27"
 //! ```
 //!
-//! ```rust,ignore
+//! ```rust,no_run
 //! use tantivy::{
 //!     collector::TopDocs,
 //!     doc,
@@ -79,7 +79,7 @@
 //! use lindera::segmenter::Segmenter;
 //! use lindera_tantivy::tokenizer::LinderaTokenizer;
 //!
-//! # fn main() -> tantivy::Result<()> {
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! // Create schema
 //! let mut schema_builder = Schema::builder();
 //! let title = schema_builder.add_text_field(
