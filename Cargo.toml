@@ -4,7 +4,6 @@ version = "7.5.0"
 edition = "2024"
 description = "Lindera Tokenizer for Tantivy."
 documentation = "https://docs.rs/lindera-tantivy"
-homepage = "https://github.com/lindera/lindera-tantivy"
 repository = "https://github.com/lindera/lindera-tantivy"
 readme = "README.md"
 keywords = ["tokenizer", "tantivy", "lindera"]
