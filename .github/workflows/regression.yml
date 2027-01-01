@@ -30,6 +30,33 @@ jobs:
       - name: Run format
         run: cargo fmt --all -- --check
 
+  # Clippy and rustdoc, both with warnings as errors. What they check does not depend on
+  # the platform, so one platform is enough.
+  lint:
+    name: Lint
+    needs: [format]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      # With all the features, as the tests and the examples of a dictionary are behind
+      # its feature. With DOCS_RS, the build scripts of Lindera make dummy dictionaries
+      # and download none: the real ones are 1.9 GB, and clippy does not read them.
+      - name: Run clippy
+        run: make lint
+        env:
+          DOCS_RS: 1
+
+      - name: Check documentation
+        run: make check-docs
+
   test:
     name: Test
     needs: [format]
@@ -84,11 +111,13 @@ jobs:
         id: filter
         with:
           filters: |
-            # The package lindera-tantivy, which both projects depend on by path, and
-            # this workflow, referenced below with `- *shared`.
+            # The package lindera-tantivy, which both projects depend on by path, the
+            # Makefile, which has the commands of clippy, and this workflow, referenced
+            # below with `- *shared`.
             shared: &shared
               - 'Cargo.toml'
               - 'src/**'
+              - 'Makefile'
               - '.github/workflows/regression.yml'
             eval:
               - 'eval/**'
@@ -112,10 +141,13 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: stable
-          components: rustfmt
+          components: rustfmt, clippy
 
       - name: Run format
         run: cargo fmt --manifest-path eval/Cargo.toml -- --check
+
+      - name: Run clippy
+        run: make lint-eval
 
       - name: Run test
         run: cargo test --manifest-path eval/Cargo.toml
@@ -133,10 +165,13 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: stable
-          components: rustfmt
+          components: rustfmt, clippy
 
       - name: Run format
         run: cargo fmt --manifest-path examples/wikinews/Cargo.toml -- --check
+
+      - name: Run clippy
+        run: make lint-wikinews
 
       # With the feature `embedded`, the tests take the dictionary and the model of the
       # dependency filter from inside the build, and download nothing.

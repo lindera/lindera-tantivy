@@ -6,7 +6,7 @@
 make test
 ```
 
-`make test` runs `cargo test --all-targets` four times, one group of features after another, since one binary cannot embed all the dictionaries: they add up to about 4.4 GB, and on x86-64 Linux the link fails with "relocation R_X86_64_PC32 out of range".
+`make test` runs `cargo test --all-targets` four times, one group of features after another, since one binary cannot embed all the dictionaries: they add up to about 4.4 GB, and on x86-64 Linux the link fails with "relocation R_X86_64_PC32 out of range". It then runs `cargo test --doc`, which compiles the examples in the API documentation: `--all-targets` leaves them out.
 
 | Group | Features |
 | --- | --- |
@@ -64,13 +64,14 @@ The workflow `regression.yml` runs on each pull request and each push to `main`:
 | Job | What it runs |
 | --- | --- |
 | Format | `cargo fmt --all -- --check` |
+| Lint | `make lint` and `make check-docs` (see [Lint](lint_and_benchmark.md#lint)) |
 | Test | `cargo test --features embed-ipadic,embed-dependency-ipadic` on Linux, macOS and Windows, each on x86_64 and on ARM64, with the stable toolchain. On Windows on ARM64, the tests are built and not run (`--no-run`) |
-| Test eval | The format and the tests of `eval/` |
-| Test wikinews | The format and the tests of `examples/wikinews/`, with the feature `embedded`, so that they download nothing |
+| Test eval | The format, clippy and the tests of `eval/` |
+| Test wikinews | The format, clippy and the tests of `examples/wikinews/`, with the feature `embedded`, so that they download nothing |
 
-On a pull request, Test eval and Test wikinews run only when the pull request changes their directory, `Cargo.toml`, `src/`, or `regression.yml`: their builds take minutes, for candle and Parquet. On `main`, they run on each push.
+On a pull request, Test eval and Test wikinews run only when the pull request changes their directory, `Cargo.toml`, `src/`, `Makefile`, or `regression.yml`: their builds take minutes, for candle and Parquet. On `main`, they run on each push.
 
-The workflow `periodic.yml` runs every Sunday: Test with the stable and beta toolchains on every platform and with nightly on Linux on x86_64 only, and Test eval and Test wikinews each time. The repository has no `Cargo.lock`, so the dependencies can change within the requirements of the files `Cargo.toml` without a pull request of Dependabot, and these runs show such a change that breaks a build within a week.
+The workflow `periodic.yml` runs every Sunday: Test with the stable and beta toolchains on every platform and with nightly on Linux on x86_64 only, and Test eval and Test wikinews, without clippy, each time. The repository has no `Cargo.lock`, so the dependencies can change within the requirements of the files `Cargo.toml` without a pull request of Dependabot, and these runs show such a change that breaks a build within a week.
 
 `deploy-docs.yml` builds the books of this documentation (see [Documentation](documentation.md)).
 

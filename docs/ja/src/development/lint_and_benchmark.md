@@ -12,9 +12,23 @@ make format
 
 ```shell
 make lint
+make lint-eval
+make lint-wikinews
 ```
 
-`make lint` は `cargo clippy --all-targets --all-features -- -D warnings` を流し、警告が 1 つでもあれば失敗します。すべての feature を有効にするので、最初の実行ではすべての辞書をビルドし、時間がかかります。
+`make lint` は `cargo clippy --all-targets --all-features -- -D warnings` を流し、警告が 1 つでもあれば失敗します。すべての feature を有効にするのは、各辞書のテストと例がその辞書の feature で囲まれていて、feature がないと clippy の対象にならないからです。最初の実行では、すべての辞書（合わせて 1.9 GB）をダウンロードします。
+
+`make lint-eval` と `make lint-wikinews` は、`make lint` が及ばない `eval/` と `examples/wikinews/` に同じ検査をします。
+
+CI は 3 つとも流し、`make lint` には `DOCS_RS` を設定します。これを設定すると、Lindera のビルドスクリプトは[ダミーの辞書](https://lindera.github.io/lindera/ja/getting_started/environment_variables.html#docs_rs)を作り、何もダウンロードしません。clippy は辞書の中身を読みません。
+
+## API ドキュメント
+
+```shell
+make check-docs
+```
+
+`make check-docs` は rustdoc で API ドキュメントをビルドし、存在しない項目へのリンクなどの警告が 1 つでもあれば失敗します。はじめに docs.rs と同じく公開の項目だけを、次に非公開の項目も含めてビルドします。CI もこれを流します。
 
 ## ベンチマーク
 

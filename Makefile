@@ -22,14 +22,33 @@ clean: ## Clean the project
 format: ## Format the code
 	cargo fmt
 
-lint: ## Lint the project
+# eval/ and examples/wikinews/ are Cargo projects of their own, which clippy on the
+# root does not reach. Each has a target of its own, as CI runs them only with the
+# tests of the project.
+lint: ## Run clippy on the package, with warnings as errors
 	cargo clippy --all-targets --all-features -- -D warnings
 
+lint-eval: ## Run clippy on eval/, with warnings as errors
+	cargo clippy --manifest-path eval/Cargo.toml --all-targets -- -D warnings
+
+lint-wikinews: ## Run clippy on examples/wikinews/, with warnings as errors
+	cargo clippy --manifest-path examples/wikinews/Cargo.toml --all-targets --features embedded -- -D warnings
+
+# The first pass documents the public items only, and fails on a public item that
+# links to a private one. The second adds the private items, whose documentation the
+# first does not read.
+check-docs: ## Check the API documentation with rustdoc, with warnings as errors
+	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
+
+# --all-targets leaves out the examples in the API documentation, which need no
+# dictionary to compile.
 test: ## Run tests, one group of features after another
 	@set -e; for features in $(TEST_FEATURE_GROUPS); do \
 		echo "cargo test --all-targets --features $$features"; \
 		cargo test --all-targets --features $$features; \
 	done
+	cargo test --doc
 
 bench: ## Run benchmarks
 	cargo bench --features=embed-ipadic
@@ -38,10 +57,14 @@ tag: ## Make a new tag for the current version
 	git tag v$(LINDERA_TANTIVY_VERSION)
 	git push origin v$(LINDERA_TANTIVY_VERSION)
 
+# The request to crates.io is in the recipe, and not in an ifeq, which make evaluates
+# for every target.
 publish: ## Publish the crate to crates.io
-ifeq ($(shell curl -s -XGET -H "User-Agent: $(USER_AGENT) ($(USER)@$(HOSTNAME))" https://crates.io/api/v1/crates/lindera-tantivy | jq -r '.versions[].num' | grep $(LINDERA_TANTIVY_VERSION)),)
-	cargo package && cargo publish
-endif
+	@if [ -z "$$(curl -s -XGET -H "User-Agent: $(USER_AGENT) ($(USER)@$(HOSTNAME))" https://crates.io/api/v1/crates/lindera-tantivy | jq -r '.versions[].num | select(. == "$(LINDERA_TANTIVY_VERSION)")')" ]; then \
+		cargo package && cargo publish; \
+	else \
+		echo "lindera-tantivy $(LINDERA_TANTIVY_VERSION) is already published."; \
+	fi
 
 help: ## Show help
 	@echo "Available targets:"
