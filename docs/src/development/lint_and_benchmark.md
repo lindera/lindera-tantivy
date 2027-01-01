@@ -12,9 +12,23 @@ make format
 
 ```shell
 make lint
+make lint-eval
+make lint-wikinews
 ```
 
-`make lint` runs `cargo clippy --all-targets --all-features -- -D warnings`, which fails on any warning. With all the features, its first run builds every dictionary, which takes long.
+`make lint` runs `cargo clippy --all-targets --all-features -- -D warnings`, which fails on any warning. It has all the features because the tests and the examples of a dictionary are behind its feature, and clippy does not see them without it. Its first run downloads every dictionary, 1.9 GB in all.
+
+`make lint-eval` and `make lint-wikinews` do the same for `eval/` and `examples/wikinews/`, which `make lint` does not reach.
+
+CI runs the three, and sets `DOCS_RS` for `make lint`. With it, the build scripts of Lindera make [dummy dictionaries](https://lindera.github.io/lindera/getting_started/environment_variables.html#docs_rs) and download none, and clippy does not read the dictionaries.
+
+## API documentation
+
+```shell
+make check-docs
+```
+
+`make check-docs` builds the API documentation with rustdoc, which fails on any warning, such as a link to an item that does not exist: first the public items only, as docs.rs does, and then the private items too. CI runs it.
 
 ## Benchmark
 

@@ -6,7 +6,7 @@
 make test
 ```
 
-`make test` は、feature の組を 1 つずつ替えて、`cargo test --all-targets` を 4 回流します。1 つのバイナリにすべての辞書は入らないからです。辞書を合わせると約 4.4 GB になり、x86-64 の Linux ではリンクが「relocation R_X86_64_PC32 out of range」で失敗します。
+`make test` は、feature の組を 1 つずつ替えて、`cargo test --all-targets` を 4 回流します。1 つのバイナリにすべての辞書は入らないからです。辞書を合わせると約 4.4 GB になり、x86-64 の Linux ではリンクが「relocation R_X86_64_PC32 out of range」で失敗します。続けて `cargo test --doc` を流し、API ドキュメントの例をコンパイルします。`--all-targets` は、これらの例を含みません。
 
 | 組 | feature |
 | --- | --- |
@@ -64,13 +64,14 @@ done
 | ジョブ | 流すもの |
 | --- | --- |
 | Format | `cargo fmt --all -- --check` |
+| Lint | `make lint` と `make check-docs`（[lint](lint_and_benchmark.md#lint)を参照） |
 | Test | Linux、macOS、Windows のそれぞれ x86_64 と ARM64 で、stable の toolchain による `cargo test --features embed-ipadic,embed-dependency-ipadic`。ARM64 の Windows では、テストをビルドするだけで流しません（`--no-run`） |
-| Test eval | `eval/` の format の検査とテスト |
-| Test wikinews | `examples/wikinews/` の format の検査とテスト。何もダウンロードしないように、feature `embedded` で流します |
+| Test eval | `eval/` の format の検査、clippy、テスト |
+| Test wikinews | `examples/wikinews/` の format の検査、clippy、テスト。何もダウンロードしないように、feature `embedded` で流します |
 
-pull request では、Test eval と Test wikinews は、pull request がそのディレクトリ、`Cargo.toml`、`src/`、`regression.yml` を変えたときだけ流れます。candle と Parquet があるので、ビルドに数分かかるからです。`main` では push のたびに流れます。
+pull request では、Test eval と Test wikinews は、pull request がそのディレクトリ、`Cargo.toml`、`src/`、`Makefile`、`regression.yml` を変えたときだけ流れます。candle と Parquet があるので、ビルドに数分かかるからです。`main` では push のたびに流れます。
 
-ワークフロー `periodic.yml` は毎週日曜に流れます。Test を、stable と beta の toolchain ではすべてのプラットフォームで、nightly では x86_64 の Linux だけで流し、Test eval と Test wikinews も毎回流します。リポジトリには `Cargo.lock` がないので、依存は Dependabot の pull request なしに、各 `Cargo.toml` の要求の範囲で変わることがあります。この実行で、ビルドを壊すそうした変化を 1 週間以内に見つけます。
+ワークフロー `periodic.yml` は毎週日曜に流れます。Test を、stable と beta の toolchain ではすべてのプラットフォームで、nightly では x86_64 の Linux だけで流し、Test eval と Test wikinews も、clippy を除いて毎回流します。リポジトリには `Cargo.lock` がないので、依存は Dependabot の pull request なしに、各 `Cargo.toml` の要求の範囲で変わることがあります。この実行で、ビルドを壊すそうした変化を 1 週間以内に見つけます。
 
 `deploy-docs.yml` は、このドキュメントの本をビルドします（[ドキュメント](documentation.md)を参照）。
 
